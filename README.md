@@ -1,0 +1,171 @@
+# Tixtar
+
+## 登入後的使用流程
+
+1. 在 `/tixtar/` 進入「探索活動」，用城市、國家、類型、日期、票價或售票狀態篩選。活動由系統按時間分區，尚未填日期的演出另列。熱門演出依收藏人數排序。
+2. 建立活動只須填名稱。公開活動的藝人和主辦方會進入名錄，多個名稱用「、」分隔。手動按「＋ 新增」會立即公開該名稱。私人場次若不想共用名稱，請直接填字。重複場次可開啟原活動比對，確認是不同場次才繼續。
+3. 點海報查看詳情、票價、座位圖、交通和應援。按愛心收藏，或選擇購票與參加狀態。收藏和狀態屬於個人，只有建立者能透過前台編輯、刪除自己的活動。沒有建立者的舊活動由管理員維護。
+4. 在「藝人與主辦方」按名稱及別名查詢，從介紹頁追蹤和訂閱新演出。照片、別名、粉絲名稱、社群及介紹資料需由管理員補充。管理後台可處理回報、下架或恢復活動。合併名稱前請備份，合併會保留最早建立的主資料，將其他名稱加到別名，並轉移追蹤與演出關聯。
+5. `/tixtar/calendar/` 提供月、週、清單模式及私人 .ics 下載。活動詳情可前往 Google Calendar 新增單場，沒有結束時間時暫估兩小時。Google 連結會帶入活動名稱、場地和日期，使用私人場次時請留意。時間均以台北時區呈現。
+6. 在活動詳情勾選提醒並儲存，全部清空再儲存即取消。Celery Beat 每分鐘檢查開賣、演出、自訂時間、取票、資訊更新和追蹤通知。每週摘要另在行事曆訂閱，週一上午九點寄送。寄信需有效的 Resend 設定、已驗證主要信箱、執行中的 Worker 及單一 Beat。停機超過 15 分鐘可能略過逾時提醒。開發單容器不會自行執行排程。
+7. 新增參加紀錄可填心得、評分、歌單、同行朋友與費用。從清單或年度回顧點紀錄可以修改。私人相簿 `/files/` 可上傳票根、座位視角等照片，按年份、藝人和演出整理。匯出 CSV 包含私人消費欄位。
+8. `/tixtar/recap/` 可切換年度、設定台幣預算、下載或分享回顧圖片。統計依參加紀錄的日期計算，花費含預訂，參加數只算截至今天的紀錄並排除未能參加。僅切換卡片狀態不會自動建立含消費明細的紀錄。分享前請確認最常見藝人的名稱可否公開。瀏覽器不支援系統分享時改用下載。
+
+## 選擇 Docker 執行模式
+
+Dockerfile 使用 Python 3.13，在 dependencies 階段用 uv.lock 安裝套件，再將虛擬環境複製至 runtime。兩種模式都以一般使用者執行，啟動網站時先跑 migrate、設定 Site 和 collectstatic。請在專案根目錄執行下列指令。
+
+### 開發與單容器教學
+
+準備含 DJANGO_SECRET_KEY 的 .env。開發環境使用 Django runserver，僅綁定 [localhost:18001](http://localhost:18001/)。它會讀取 .env 的 R2 和 Resend 設定，實際上傳和寄信會使用對應服務。請勿將 DEBUG 開發站接到公開 Tunnel。
+
+```powershell
+docker compose -f compose.dev.yml up -d --build --wait
+docker compose -f compose.dev.yml ps
+docker compose -f compose.dev.yml logs -f web
+```
+
+按 Ctrl+C 退出日誌。開發站會以唯讀方式掛載 apps、config、templates 與 manage.py。修改 Python 程式後自動重載，修改模板與靜態檔後重新整理瀏覽器。變更套件、Dockerfile 或啟動腳本後請重新建置。SQLite 和 CSV 位於獨立的 devdata 資料卷，未設定 R2 時照片存入 devmedia。開發站在同一程序執行 CSV 任務，不啟動額外的 Worker 或 Beat。測試背景排程請使用下方正式模式。
+
+```powershell
+docker compose -f compose.dev.yml down
+```
+
+也可以單獨建置教學映像。直接 docker run 不掛載原始碼，以下範例使用暫存資料，停止後會清除容器。
+
+```powershell
+docker build --target development -t tixtar:dev .
+docker run --rm -p 127.0.0.1:18001:8000 tixtar:dev sh -c 'export DJANGO_SECRET_KEY=$(python -c "import secrets; print(secrets.token_urlsafe(48))"); exec sh docker/web.sh development'
+```
+
+### 正式模式
+
+預設建置目標 production 使用 Gunicorn。Web、Worker 和 Beat 共用同一映像，只有 Web 執行網站初始化。課堂展示的資料庫、快取、權杖、連接埠與操作指令見下方 Docker 展示環境。
+
+## 第十二週：私人圖片、CSV 和容器展示
+
+登入後在「我的行程」選擇「私人圖片與 CSV 匯出」，或開啟 `/files/`。每位會員可保存多張私人照片。新增參加紀錄時可一併上傳，也可以從私人圖片上傳後指定演出或自己的參加紀錄。既有圖片沿用原本的儲存鍵，無須搬移。圖片經過格式檢查、縮圖和 JPEG 重新編碼。CSV 只匯出該會員名下清單的參加紀錄，由 Celery Worker 建立，下載時再次檢查會員身分。
+
+本機照片放在 media，匯出檔放在 private。兩者都不經 WhiteNoise 公開。R2 可在 .env 設定 R2_ACCOUNT_ID、R2_BUCKET_NAME、R2_ACCESS_KEY_ID、R2_SECRET_ACCESS_KEY，請使用私有 bucket 和該 bucket 專用讀寫權限。四項都留空時使用本機，部分設定則會報錯。重新啟動後新照片寫入 R2，讀取時產生 60 秒簽名網址，勿分享。舊照片仍從原儲存位置讀取，不會自動搬移。手動測試可執行 `uv run python upload_file_to_r2.py "照片路徑"`，會在 manual-uploads 新增物件。
+
+### Docker 展示環境
+
+展示照片下載時，登入後前往 `/files/`，上傳演出照片，再按「下載 JPG」。下載檔為處理後的 `tixtar-show.jpg`。本機照片由 Django 傳送，R2 照片經會員驗證後導向短效簽名網址。從相簿按「選擇或更改場次」可以重新連結照片。
+
+Docker 使用獨立的新 PostgreSQL，未複製 SQLite、Google SocialApp、會員或媒體檔。請保管 .env 和 .env.docker，切勿提交或公開完整 compose config。僅首次且沒有舊 volume 時才執行 `python docker/init_env.py`，本機已產生，無須重跑。如果既有 volume 缺少原密碼請還原原設定。
+
+先啟動 Docker Desktop，在專案根目錄使用 PowerShell。Compose 預設讀取 `compose.yml`。全新安裝才需要以下兩行，填妥 .env 後再啟動。既有環境請保留兩份設定檔。
+
+```powershell
+if (-not (Test-Path .env)) { Copy-Item .env.example .env }
+python docker/init_env.py
+```
+
+在 .env 設定 `DJANGO_ALLOWED_HOSTS=tixtar-demo.ltnovte23.app` 和 `DJANGO_CSRF_TRUSTED_ORIGINS=https://tixtar-demo.ltnovte23.app`。Compose 會加入 localhost，並讓 Django 依可信代理的 X-Forwarded-Proto 判斷 HTTPS。請保留網站的回環位址綁定。
+
+依展示階段分別執行下列指令。建立管理員只需一次，最後一行用於展示結束。
+
+```powershell
+docker compose --env-file .env --env-file .env.docker config --quiet
+docker compose --env-file .env --env-file .env.docker up -d --build --wait
+docker compose --env-file .env --env-file .env.docker ps
+docker compose --env-file .env --env-file .env.docker logs --tail 30 worker beat
+docker compose --env-file .env --env-file .env.docker exec web python manage.py createsuperuser
+docker compose --env-file .env --env-file .env.docker down
+```
+
+本機瀏覽器使用 http://localhost:18000/ 。只在本機開放這個連接埠，公開主機仍強制 HTTPS。PostgreSQL、Redis、圖片和私有 CSV 各用獨立 volume。一般 down 會保留資料，**down -v 會刪除 volume 資料**。更新設定後重跑 up。Web 等候 PostgreSQL 和 Redis，再依序遷移、設定預設 Site、蒐集靜態檔、啟動 Gunicorn。Worker、單一 Beat 與選用的 Tunnel 等待 Web 健康檢查成功。
+
+### 驗證啟動順序
+
+課堂版 Beat 使用 django-celery-beat 的 DatabaseScheduler，將排程保存在 PostgreSQL。不要同時在 Windows 啟動另一個連到相同佇列的 Beat。啟動後依序執行下列檢查。第一行會在容器內以公開主機名稱和 HTTPS 代理標頭檢查首頁、登入、CSS、Site、Google 設定數量、PostgreSQL、Redis 讀寫和 Beat 排程。第二行檢查 Worker 回應。最後兩行用來核對排程是否確實執行，以及外部 HTTPS 是否可用。
+
+```powershell
+docker compose --env-file .env --env-file .env.docker exec web python -m docker.check_demo
+docker compose --env-file .env --env-file .env.docker exec worker celery -A config inspect ping
+docker compose --env-file .env --env-file .env.docker logs --since 2m worker | Select-String 'heartbeat completed'
+curl.exe --max-time 15 -sS -o NUL -w "%{http_code}" https://tixtar-demo.ltnovte23.app/
+```
+
+PostgreSQL 和 Redis 可並行啟動。Web 在兩者健康後執行 `docker/web.sh`，每次啟動依序執行 migrate、設定 Site、collectstatic，全部成功後才執行 Gunicorn。Worker 與 Beat 同時等待資料庫、Redis 和 Web 健康。Worker 停止時最多有一分鐘完成手上的工作。
+
+建置完成後執行 `python scripts/check_compose_gates.py`。測試用獨立專案和暫存資料庫先驗證正常啟動、網站回應及單一 Beat，再分別模擬 migrate、collectstatic 失敗，檢查 Web 結束且 Worker、Beat、Tunnel 均未啟動。測試不連接公開 Tunnel。
+
+健康條件控制 Compose 啟動順序。單獨重啟 Web 時，已執行的 Worker、Beat 不會自動停止。若要完整重跑啟動流程，請先建置成功再停止舊服務，使用相同 profile 執行 down 和 up，保留資料卷。
+
+用 `docker compose --env-file .env --env-file .env.docker exec redis redis-cli ping` 確認 PONG。資料庫健康檢查會以應用程式帳號實際執行 SELECT 1。登入後於 /files/ 匯出 CSV，待完成後下載並核對內容。執行一般 down 再 up，重新登入確認原紀錄和下載仍在。舊環境的 private 和 media 並未複製到 Docker volume，搬移前需一併核對所屬會員與檔案鍵。
+
+### 切換 Cloudflare 前
+
+先核對 Windows 服務與容器使用的來源位置。路徑留空，公開端使用 HTTPS，來源使用 HTTP。若尚未準備好容器用的權杖，繼續使用 Windows 服務。啟用容器 Tunnel 後，使用以下命令管理整套服務。請只在展示結束時執行最後一行。
+
+```powershell
+docker compose --env-file .env --env-file .env.docker --profile tunnel up -d --build --wait
+docker compose --env-file .env --env-file .env.docker --profile tunnel ps
+docker compose --env-file .env --env-file .env.docker --profile tunnel down
+```
+
+預設不啟動 Tunnel。若保留 Windows cloudflared，可將公開路由指向 http://127.0.0.1:18000 。若改用容器，請使用獨立 Tunnel 或先停用舊連接器，避免同一 Tunnel 混用不同來源。將新 TUNNEL_TOKEN 存在 .env，Cloudflare 路由設 tixtar-demo.ltnovte23.app → http://web:8000，再執行 `docker compose --env-file .env --env-file .env.docker --profile tunnel up -d --wait`。停止時同樣加上 --profile tunnel。不要使用曾公開的權杖。
+
+Google 登入需在新後台將 Google SocialApp 綁定 Tixtar Site，並在 Google Cloud 設定 https://tixtar-demo.ltnovte23.app/accounts/google/login/callback/ 。未設定時仍可使用帳密登入。啟用公開路由前請先核對寄件人和註冊驗證。
+
+## 第十一週：Celery、Beat 與註冊驗證
+
+在專案根目錄執行 `uv sync --locked`、`uv run manage.py migrate`。本機已使用 Memurai 時，先以 `memurai-cli ping` 確認回應 PONG，無須再啟動 Docker。快取、工作佇列與執行結果預設分別使用 Redis DB 1、2、3。
+
+Windows 另開兩個 PowerShell 視窗，各執行一行，原有 Django 網站也需保持執行。
+
+```powershell
+uv run celery -A config worker --pool=solo --loglevel=INFO
+uv run celery -A config beat --loglevel=INFO
+```
+
+同一資料庫只啟動一個 Beat。管理後台的 Periodic Tasks 可調整 tixtar-daily-heartbeat，預設台北時間每天 09:00 寫入 Worker 日誌，不寄信。停止時按 Ctrl+C。排程以資料庫為準。
+
+### Resend
+
+在 Resend 完成寄件網域驗證後，於本機 .env 設定 RESEND_API_KEY 及 RESEND_FROM_EMAIL（例如 Tixtar <noreply@example.com>，請換成已驗證網域）。不要提交金鑰。可用 `uv run manage.py test_resend 自己的信箱` 透過 HTTP API 寄送一封真實測試信。
+
+所有 Django 郵件由 Resend HTTP API 寄送。請先設定 RESEND_API_KEY、RESEND_FROM_EMAIL 並重啟 Django。缺少設定時會顯示寄信錯誤，驗證仍為必填。新會員及尚未驗證信箱的舊會員需通過 allauth 驗證。六位數驗證碼有效 10 分鐘，可嘗試 3 次、重寄 2 次。
+
+## AJAX 列表與 Redis
+
+登入後，行程與演出分別從 `/tixtar/api/lists/`、`/tixtar/api/events/` 取得每頁最多 9 筆的 JSON。兩者接受 `page` 和搜尋字串 `q`。桌面列表每列 3 張，窄螢幕自動減少欄數。行事曆清單同樣每頁 9 筆，月曆與週曆保留完整日期範圍。
+
+開發環境預設使用單一程序的記憶體快取。多程序執行時，請讓同一環境的所有程序連到同一個 Redis，並讓各環境使用不同的資料庫。
+
+1. 若未使用 Memurai，可在專案根目錄執行 `docker compose -p tixtar-local -f compose.redis.yaml up -d redis`。
+2. 執行 `docker compose -p tixtar-local -f compose.redis.yaml exec redis redis-cli ping`，確認回傳 `PONG`。
+3. 在本機 .env 加入以下設定，重新啟動 Django。若 Redis 有啟用驗證，另設定 REDIS_USERNAME、REDIS_PASSWORD。
+
+```dotenv
+REDIS_HOST=127.0.0.1
+REDIS_PORT=6379
+REDIS_DB=1
+```
+
+執行 `uv run manage.py shell`，確認結果顯示 RedisCache 和 ok。
+
+```python
+from django.core.cache import caches
+c = caches["overview"]
+print(type(c).__name__)
+c.set("demo", "ok", timeout=60)
+print(c.get("demo"))
+```
+
+列表快取有效期為 60 秒。清單或演出儲存、刪除後，交易提交時會讓相關頁面失效。批次更新若繞過 Django 模型訊號，需要另外清除對應版本。Redis 故障時直接讀取資料庫，若失效通知未送達，服務恢復後可能在原有效期內讀到舊結果。
+
+## Cloudflare Tunnel 臨時展示
+
+先執行 `uv run manage.py collectstatic --noinput`。在 Cloudflare 將自己的子網域連到 `http://127.0.0.1:8000`。請替換下列範例網域。只有在來源伺服器限定本機存取且受信任的代理會覆寫 X-Forwarded-Proto 時才啟用代理設定。
+
+```dotenv
+DJANGO_ALLOWED_HOSTS=demo.example.com
+DJANGO_CSRF_TRUSTED_ORIGINS=https://demo.example.com
+DJANGO_TRUST_PROXY=1
+```
+
+代理模式會關閉開發除錯畫面。以 `uv run manage.py runserver 127.0.0.1:8000` 重新啟動。使用 Google 登入時，在 Google OAuth 用戶端另加 `https://demo.example.com/accounts/google/login/callback/`，保留本機回呼網址。確認登入、建立清單、搜尋與翻頁正常。展示完畢請停用 Tunnel、移除上述三個變數並重啟伺服器。
+#   t i x t a r  
+ 
