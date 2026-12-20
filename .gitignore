@@ -22,3 +22,20 @@ db.sqlite3
 /staticfiles/
 celerybeat-schedule*
 celerybeat.pid
+
+# Keep local secrets, databases and test artifacts out of Git.
+.env.*
+!.env.example
+!/deploy/.env.vps.example
+*.env
+*.pem
+*.key
+*.pfx
+*.p12
+*.sqlite*
+*.db
+*.dump
+*.log
+.coverage*
+htmlcov/
+.pytest_cache/
