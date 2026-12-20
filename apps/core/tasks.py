@@ -2,8 +2,9 @@ import csv
 import logging
 from tempfile import TemporaryFile
 
+from django.conf import settings
 from django.core.files import File
-from django.core.files.storage import default_storage
+from django.core.files.storage import storages
 
 from celery import shared_task
 
@@ -33,6 +34,7 @@ def export_records(member_pk, token):
     if not member:
         return
     try:
+        storage = storages[settings.CSV_EXPORT_STORAGE]
         rows = EventRecord.objects.filter(event_list__owner_id=member.owner_id).order_by(
             "date", "pk"
         ).values_list("event_list__name", "event_title", "date", "venue", "seat_info", *EventRecord.COSTS)
@@ -43,11 +45,11 @@ def export_records(member_pk, token):
                 writer.writerow([*map(csv_cell, row[:5]), *row[5:], sum(row[5:])])
             stream.flush()
             stream.buffer.seek(0)
-            key = default_storage.save(f"exports/{token}.csv", File(stream.buffer))
+            key = storage.save(f"exports/{token}.csv", File(stream.buffer))
         if not current.update(csv_key=key, export_status="ready"):
-            default_storage.delete(key)
+            storage.delete(key)
         elif member.csv_key:
-            default_storage.delete(member.csv_key)
+            storage.delete(member.csv_key)
     except Exception:
         current.update(export_status="failed")
         raise

@@ -257,6 +257,30 @@ if R2_ENABLED:
 else:
     STORAGES["user_uploads"] = STORAGES["local_uploads"]
 
+CSV_EXPORT_INLINE = os.getenv("TIXTAR_CSV_EXPORT_INLINE") == "1"
+CSV_EXPORT_STORAGE = "default"
+if CSV_EXPORT_INLINE:
+    from botocore.config import Config
+
+    if not R2_ENABLED:
+        raise ImproperlyConfigured("Inline CSV export requires a private R2 bucket.")
+    STORAGES["private_csv"] = {
+        "BACKEND": STORAGES["user_uploads"]["BACKEND"],
+        "OPTIONS": {
+            **STORAGES["user_uploads"]["OPTIONS"],
+            "location": "private-csv",
+            "client_config": Config(
+                signature_version="s3v4",
+                connect_timeout=5,
+                read_timeout=10,
+                retries={"total_max_attempts": 2},
+                request_checksum_calculation="when_required",
+                response_checksum_validation="when_required",
+            ),
+        },
+    }
+    CSV_EXPORT_STORAGE = "private_csv"
+
 RESEND_API_KEY = os.getenv("RESEND_API_KEY", "").strip()
 RESEND_FROM_EMAIL = os.getenv("RESEND_FROM_EMAIL", "").strip()
 EMAIL_BACKEND = "apps.accounts.email_backend.ResendBackend"

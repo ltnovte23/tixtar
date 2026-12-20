@@ -1,3 +1,4 @@
+import logging
 from datetime import timedelta
 from io import BytesIO
 from uuid import uuid4
@@ -6,7 +7,7 @@ from botocore.exceptions import BotoCoreError, ClientError
 from django.conf import settings
 from django.contrib.auth.decorators import login_required
 from django.core.files.base import ContentFile
-from django.core.files.storage import default_storage, storages
+from django.core.files.storage import storages
 from django.db import transaction
 from django.db.models import Q
 from django.http import FileResponse, Http404, JsonResponse
@@ -21,6 +22,7 @@ from redis.exceptions import RedisError
 from .models import MemberFiles
 from .tasks import export_records
 
+logger = logging.getLogger(__name__)
 
 def clean_image(upload):
     if not upload or upload.size > 5 * 1024 * 1024:
@@ -151,6 +153,15 @@ def export(request):
         ~Q(export_status="pending") | Q(export_started__lt=now - timedelta(minutes=5))
     ).update(export_id=token, export_status="pending", export_started=now)
     if claimed:
+        if settings.CSV_EXPORT_INLINE:
+            try:
+                export_records.run(member.pk, str(token))
+            except Exception:
+                logger.exception("Inline CSV export failed")
+                MemberFiles.objects.filter(
+                    pk=member.pk, export_id=token, export_status="pending"
+                ).update(export_status="failed")
+            return redirect("core:files")
         try:
             export_records.apply_async(args=[member.pk, str(token)], retry=False)
         except (OperationalError, RedisError, OSError):
@@ -172,7 +183,8 @@ def download(request):
     if not member.csv_key:
         raise Http404
     try:
-        return FileResponse(default_storage.open(member.csv_key), as_attachment=True,
+        storage = storages[settings.CSV_EXPORT_STORAGE]
+        return FileResponse(storage.open(member.csv_key), as_attachment=True,
                             filename="tixtar.csv", content_type="text/csv; charset=utf-8")
     except FileNotFoundError:
         raise Http404

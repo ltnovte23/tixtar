@@ -83,6 +83,24 @@ class FileTests(TestCase):
         self.client.logout()
         self.assertEqual(self.client.get("/files/download/").status_code, 302)
 
+    def test_inline_export_uses_configured_private_storage(self):
+        from django.core.files.storage import storages
+        from .models import MemberFiles
+
+        with self.settings(CSV_EXPORT_INLINE=True, CSV_EXPORT_STORAGE="user_uploads"):
+            with patch.object(export_records, "apply_async") as enqueue:
+                self.assertEqual(self.client.post("/files/export/").status_code, 302)
+                enqueue.assert_not_called()
+            member = MemberFiles.objects.get(owner=self.owner)
+            self.assertEqual(member.export_status, "ready")
+            self.assertTrue(storages["user_uploads"].exists(member.csv_key))
+            self.assertFalse(storages["default"].exists(member.csv_key))
+            download = self.client.get("/files/download/")
+            self.assertEqual(download.status_code, 200)
+            self.assertIn(b"TWD", b"".join(download.streaming_content))
+            self.client.force_login(self.other)
+            self.assertEqual(self.client.get("/files/download/").status_code, 404)
+
     def test_photo_assignment_and_permissions(self):
         from apps.tixtar.models import Event, ShowPhoto
         buf = BytesIO()
