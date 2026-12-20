@@ -1,11 +1,22 @@
 from django.urls import path
 from django.views.decorators.cache import never_cache
-from . import views, hub
+from . import views, hub, tickets
 from .photos import portrait
 
 app_name = 'tixtar'
 
 urlpatterns = [
+    path("tickets/", tickets.board, name="ticket-board"),
+    path("tickets/new/", tickets.create, name="ticket-create"),
+    path("tickets/inbox/", tickets.inbox, name="ticket-inbox"),
+    path("tickets/inbox/<int:pk>/", tickets.conversation, name="ticket-thread"),
+    path("tickets/<int:pk>/", tickets.detail, name="ticket-detail"),
+    path("tickets/<int:pk>/close/", tickets.close, name="ticket-close"),
+    path("tickets/<int:pk>/contact/", tickets.contact, name="ticket-contact"),
+    path("api/tickets/", tickets.listings, name="ticket-listings"),
+    path("api/tickets/<int:pk>/comments/", tickets.comments, name="ticket-comments"),
+    path("api/tickets/inbox/", tickets.inbox_page, name="ticket-inbox-page"),
+    path("api/tickets/inbox/<int:pk>/", tickets.messages, name="ticket-messages"),
     path("portraits/<slug:identifier>/", portrait, name="artist-portrait"),
     path("api/list-targets/", views.overview_page, {"section":"list-targets"}, name="list-targets"),
     path("wallet/<str:source>/<int:pk>/visibility/", views.wallet_visibility, name="wallet-visibility"),

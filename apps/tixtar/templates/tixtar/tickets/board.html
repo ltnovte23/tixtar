@@ -1,0 +1,30 @@
+{% extends "tixtar/tickets/base.html" %}
+{% block title %}票券交流｜Tixtar{% endblock %}
+{% block width %}max-w-6xl{% endblock %}
+{% block tixtar_content %}
+<section class="space-y-6">
+  <div class="flex flex-wrap items-end justify-between gap-4">
+    <div>
+      <h1 class="text-3xl font-black">票券交流</h1>
+      <p class="mt-2 text-sm">按場次找原價讓票或換票，確認主辦方允許轉讓後，再與對方聯絡。</p>
+    </div>
+    <nav class="flex flex-wrap gap-2" aria-label="票券交流功能">
+      <a class="ticket-link" href="{% url 'tixtar:ticket-inbox' %}">我的對話</a>
+      <a class="ticket-action" href="{% url 'tixtar:ticket-create' %}">＋ 刊登票券</a>
+    </nav>
+  </div>
+  <form id="tickets-search" class="ticket-search paper-card rounded-2xl p-4">
+    <label>搜尋節目、票區或平台 <input name="q" type="search" maxlength="160"></label>
+    <label>類型
+      <select name="kind"><option value="">全部類型</option><option value="transfer">原價讓票</option><option value="exchange">換票</option></select>
+    </label>
+    <label>狀態
+      <select name="status"><option value="open">交易中</option><option value="closed">已結束</option><option value="all">全部狀態</option></select>
+    </label>
+    <button class="ticket-action">搜尋</button>
+    <button class="ticket-link" type="reset">清除</button>
+  </form>
+  {% url 'tixtar:ticket-listings' as endpoint %}
+  {% include "tixtar/partials/panel.html" with key="tickets" label="票券" endpoint=endpoint %}
+</section>
+{% endblock %}

@@ -1,0 +1,12 @@
+{% for thread in page %}
+  <article class="paper-card rounded-2xl p-4">
+    <h2 class="ticket-wrap font-black"><a href="{% url 'tixtar:ticket-thread' thread.pk %}">{{ thread.listing.title }}</a></h2>
+    <p class="ticket-wrap text-sm">
+      對話對象 {% if request.user == thread.listing.owner %}{{ thread.interested_member.username }}{% else %}{{ thread.listing.owner.username }}{% endif %}
+      ・{{ thread.listing.status_label }}
+    </p>
+    <p class="text-sm">{{ thread.updated_at|date:"Y/m/d H:i" }}</p>
+  </article>
+{% empty %}
+  <p class="paper-card rounded-2xl p-5">目前沒有票券對話。</p>
+{% endfor %}

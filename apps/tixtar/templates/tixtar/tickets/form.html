@@ -1,0 +1,14 @@
+{% extends "tixtar/tickets/base.html" %}
+{% block title %}刊登票券｜Tixtar{% endblock %}
+{% block tixtar_content %}
+<a class="ticket-link mb-4" href="{% url 'tixtar:ticket-board' %}">← 返回票券交流</a>
+<section class="paper-card rounded-2xl p-6 space-y-4">
+  <h1 class="text-2xl font-black">刊登票券</h1>
+  <p class="text-sm">僅刊登你有權轉讓的票券。請勿公開完整座位號、訂單、取票序號、QR Code 或聯絡資料。</p>
+  <form method="post" class="ticket-form space-y-4">
+    {% csrf_token %}
+    {{ form.as_p }}
+    <button type="submit" class="ticket-action">發布刊登</button>
+  </form>
+</section>
+{% endblock %}

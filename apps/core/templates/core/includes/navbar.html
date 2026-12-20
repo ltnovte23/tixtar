@@ -8,6 +8,7 @@
   {% if user.is_authenticated %}
     <a href="{% url 'tixtar:list-list' %}"{% if page == 'tixtar:list-list' %} aria-current="page"{% endif %}>我的行程</a>
     <a href="{% url 'tixtar:explore' %}">探索</a>
+    <a href="{% url 'tixtar:ticket-board' %}"{% if 'tixtar:ticket-' in page %} aria-current="page"{% endif %}>票券交流</a>
     <a href="{% url 'core:files' %}">回憶相簿</a>
     <a href="{% url 'tixtar:recap' %}">年度回顧</a>
     {% if page != 'account_logout' %}

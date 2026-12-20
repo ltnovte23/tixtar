@@ -149,6 +149,11 @@ function setupPanel(panel) {
     readFilters();
     load(lastPage, lastKeyword);
   });
+  document.querySelectorAll("[data-refresh-panel]").forEach(button => {
+    if (button.dataset.refreshPanel === key) {
+      button.addEventListener("click", () => load(1, lastKeyword, true));
+    }
+  });
   if (key === "list-options" || picker) {
     panel.addEventListener("refreshSearch", () => load(1, search.elements.q.value.trim()));
   }

@@ -1,0 +1,24 @@
+{% extends "tixtar/tickets/base.html" %}
+{% block title %}票券私訊｜Tixtar{% endblock %}
+{% block tixtar_content %}
+<section class="space-y-5">
+  <a class="ticket-link" href="{% url 'tixtar:ticket-inbox' %}">← 我的票券對話</a>
+  <div class="paper-card rounded-2xl p-5 space-y-2">
+    <h1 class="text-2xl font-black">票券私訊</h1>
+    <a class="ticket-wrap underline" href="{% url 'tixtar:ticket-detail' thread.listing.pk %}">{{ thread.listing.title }}</a>
+    <p class="ticket-wrap text-sm">對話對象 {% if user == thread.listing.owner %}{{ thread.interested_member.username }}{% else %}{{ thread.listing.owner.username }}{% endif %}・{{ thread.listing.status_label }}</p>
+  </div>
+  {% if not thread.listing.closed_at or form.errors %}
+    <form method="post" class="ticket-form paper-card rounded-2xl p-5 space-y-3">
+      {% csrf_token %}{{ form.as_p }}
+      {% if not thread.listing.closed_at %}<button class="ticket-action">傳送訊息</button>{% endif %}
+    </form>
+  {% endif %}
+  <div class="flex flex-wrap items-center justify-between gap-2">
+    <p class="text-sm">訊息按時間由新到舊。</p>
+    <button type="button" class="ticket-link" data-refresh-panel="ticket-messages">更新訊息</button>
+  </div>
+  {% url 'tixtar:ticket-messages' thread.pk as endpoint %}
+  {% include "tixtar/partials/panel.html" with key="ticket-messages" label="對話訊息" endpoint=endpoint %}
+</section>
+{% endblock %}

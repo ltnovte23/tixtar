@@ -1,5 +1,6 @@
 from django.db import models
 from django.contrib.auth.models import User
+from .ticket_models import TicketComment, TicketConversation, TicketListing, TicketMessage
 
 class SupportGroup(models.Model):
     group_id = models.CharField(max_length=50, unique=True, verbose_name="群組代號")

@@ -1,0 +1,50 @@
+{% extends "tixtar/tickets/base.html" %}
+{% block title %}{{ listing.title }}｜票券交流｜Tixtar{% endblock %}
+{% block tixtar_content %}
+<div class="space-y-6">
+  <a class="ticket-link" href="{% url 'tixtar:ticket-board' %}">← 返回票券交流</a>
+  <article class="paper-card rounded-2xl p-6 space-y-4">
+    <p class="flex flex-wrap items-center gap-3"><span class="ticket-tag">{{ listing.get_kind_display }}</span><strong>{{ listing.status_label }}</strong></p>
+    <h1 class="ticket-wrap text-2xl font-black">{{ listing.title }}</h1>
+    <p class="ticket-wrap text-sm">刊登者 {{ listing.owner.username }}</p>
+    <dl class="ticket-facts">
+      <dt>場次日期</dt><dd>{{ listing.show_date|date:"Y/m/d" }}</dd>
+      <dt>票區</dt><dd class="ticket-wrap">{{ listing.area }}</dd>
+      <dt>數量</dt><dd>{{ listing.quantity }} 張{% if listing.adjacent %}・連號{% endif %}</dd>
+      <dt>票面原價</dt><dd>NT$ {{ listing.face_price }}／張</dd>
+      {% if listing.platform %}<dt>售票平台</dt><dd class="ticket-wrap">{{ listing.platform }}</dd>{% endif %}
+      <dt>交付方式</dt><dd>{{ listing.get_handoff_display }}</dd>
+      {% if listing.named_ticket %}<dt>入場限制</dt><dd>實名制，請先確認官方轉讓規定。</dd>{% endif %}
+      {% if listing.wanted %}<dt>想交換</dt><dd class="ticket-wrap">{{ listing.wanted }}</dd>{% endif %}
+    </dl>
+    {% if listing.notes %}<p class="ticket-wrap whitespace-pre-wrap">{{ listing.notes }}</p>{% endif %}
+    <div class="flex flex-wrap gap-3">
+      {% if not listing.closed_at %}
+        {% if user == listing.owner %}
+          <form method="post" action="{% url 'tixtar:ticket-close' listing.pk %}">
+            {% csrf_token %}
+            <button class="ticket-action">{% if listing.kind == "transfer" %}標記已售出{% else %}標記已換出{% endif %}</button>
+          </form>
+        {% else %}
+          <form method="post" action="{% url 'tixtar:ticket-contact' listing.pk %}">
+            {% csrf_token %}<button class="ticket-action">私訊刊登者</button>
+          </form>
+        {% endif %}
+      {% endif %}
+      <a class="ticket-link" href="{% url 'tixtar:ticket-inbox' %}">我的對話</a>
+    </div>
+  </article>
+  <section class="space-y-4">
+    <h2 class="text-xl font-black">公開留言</h2>
+    <p class="text-sm">登入會員皆可讀取。請勿在留言分享個人資料、票券條碼或取票序號。</p>
+    {% if not listing.closed_at or form.errors %}
+      <form method="post" class="ticket-form paper-card rounded-2xl p-5 space-y-3">
+        {% csrf_token %}{{ form.as_p }}
+        {% if not listing.closed_at %}<button class="ticket-action">發表留言</button>{% endif %}
+      </form>
+    {% endif %}
+    {% url 'tixtar:ticket-comments' listing.pk as endpoint %}
+    {% include "tixtar/partials/panel.html" with key="ticket-comments" label="留言" endpoint=endpoint %}
+  </section>
+</div>
+{% endblock %}

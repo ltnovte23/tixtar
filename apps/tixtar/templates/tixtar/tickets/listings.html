@@ -1,0 +1,22 @@
+{% if page.object_list %}
+<div class="ticket-grid">
+  {% for listing in page %}
+  <article class="paper-card rounded-2xl p-5 flex flex-col gap-3">
+    <div class="flex flex-wrap items-center justify-between gap-2 text-sm">
+      <span class="ticket-tag">{{ listing.get_kind_display }}</span>
+      <span class="font-bold">{{ listing.status_label }}</span>
+    </div>
+    <h2 class="ticket-wrap text-lg font-black"><a href="{% url 'tixtar:ticket-detail' listing.pk %}">{{ listing.title }}</a></h2>
+    <dl class="ticket-facts">
+      <dt>場次</dt><dd>{{ listing.show_date|date:"Y/m/d" }}</dd>
+      <dt>票區</dt><dd class="ticket-wrap">{{ listing.area }}</dd>
+      <dt>數量</dt><dd>{{ listing.quantity }} 張{% if listing.adjacent %}・連號{% endif %}</dd>
+      <dt>票面原價</dt><dd>NT$ {{ listing.face_price }}／張</dd>
+    </dl>
+    <a class="ticket-link mt-auto self-start" href="{% url 'tixtar:ticket-detail' listing.pk %}" aria-label="查看{{ listing.title }}的刊登">查看刊登</a>
+  </article>
+  {% endfor %}
+</div>
+{% else %}
+<p class="paper-card rounded-2xl p-5">{% if keyword or request.GET.kind %}找不到符合條件的票券。{% else %}目前沒有這個狀態的票券。{% endif %}</p>
+{% endif %}

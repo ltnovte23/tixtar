@@ -1,0 +1,13 @@
+{% extends "tixtar/tickets/base.html" %}
+{% block title %}票券對話｜Tixtar{% endblock %}
+{% block tixtar_content %}
+<section class="space-y-5">
+  <a class="ticket-link" href="{% url 'tixtar:ticket-board' %}">← 返回票券交流</a>
+  <div class="flex flex-wrap items-center justify-between gap-2">
+    <h1 class="text-2xl font-black">我的票券對話</h1>
+    <button type="button" class="ticket-link" data-refresh-panel="ticket-inbox">更新對話</button>
+  </div>
+  {% url 'tixtar:ticket-inbox-page' as endpoint %}
+  {% include "tixtar/partials/panel.html" with key="ticket-inbox" label="私訊對話" endpoint=endpoint %}
+</section>
+{% endblock %}

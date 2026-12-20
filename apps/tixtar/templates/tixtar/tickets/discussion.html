@@ -1,0 +1,11 @@
+{% for message in page %}
+  <article class="paper-card rounded-2xl p-4 space-y-2">
+    <header class="flex flex-wrap justify-between gap-2">
+      <strong class="ticket-wrap">{% if message.author == user %}你{% else %}{{ message.author.username }}{% endif %}</strong>
+      <time class="text-sm" datetime="{{ message.created_at|date:'c' }}">{{ message.created_at|date:"Y/m/d H:i" }}</time>
+    </header>
+    <p class="ticket-wrap whitespace-pre-wrap">{{ message.body }}</p>
+  </article>
+{% empty %}
+  <p class="paper-card rounded-2xl p-5">{{ empty }}</p>
+{% endfor %}
