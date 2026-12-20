@@ -1,0 +1,13 @@
+<div class="show-grid page-grid">
+{% for item in page %}
+<button type="button" class="text-left" data-option="{{ item.pk }}" {% if section == "record-options" %}data-day="{{ item.event_date|date:'Y-m-d' }}" data-venue="{{ item.venue }}"{% endif %} aria-pressed="false">
+  <strong>{{ item.title }}</strong>
+  <span>{{ item.artist }}</span>
+  <span data-date>{{ item.event_date|date:"Y/m/d H:i"|default:"日期待定" }} · {{ item.city }} {{ item.venue }}</span>
+  {% if not item.is_public %}<small>私人活動</small>{% endif %}
+  <b>{% if section == "record-options" %}選用場次{% else %}＋ 加入{% endif %}</b>
+</button>
+{% empty %}
+<p class="empty">{% if section == "record-options" %}找不到需要的活動？請按「＋ 新增演出活動」，建立後會自動帶回這裡。{% elif keyword %}找不到相符的活動，請更換關鍵字或新增演出。{% else %}目前還沒有可選活動。{% endif %}</p>
+{% endfor %}
+</div>

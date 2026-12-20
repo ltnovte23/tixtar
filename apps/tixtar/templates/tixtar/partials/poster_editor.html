@@ -1,0 +1,24 @@
+  <dialog id="poster-editor" aria-labelledby="poster-title">
+    <form enctype="multipart/form-data" method="post">
+      {% csrf_token %}
+      <h3 id="poster-title">編輯個人海報</h3>
+      <p data-poster-title></p>
+      <div id="crop-tools" hidden>
+        <div class="crop-frame"><img alt="個人海報取景預覽" draggable="false"></div>
+        <small>拖曳圖片調整位置，或使用下方滑桿。取景不會裁掉原圖。</small>
+        <label>縮放<input type="range" name="zoom" min="100" max="300" value="100"></label>
+        <label>左右<input type="range" name="x" min="0" max="100" value="50"></label>
+        <label>上下<input type="range" name="y" min="0" max="100" value="50"></label>
+        <button type="button" class="back" data-center>重設取景</button>
+      </div>
+      <label for="wallet-file">選擇 JPG、PNG 或 WebP，最多 5 MB</label>
+      <input type="file" id="wallet-file" name="poster" accept="image/jpeg,image/png,image/webp">
+      <p>只更換自己的海報。下載或分享票根時，圖片也會一併匯出。</p>
+      <p role="alert"></p>
+      <div class="hub-links">
+        <button type="submit" class="action" value="save">儲存海報</button>
+        <button type="submit" value="reset">還原預設</button>
+        <button type="button" value="cancel">取消</button>
+      </div>
+    </form>
+  </dialog>

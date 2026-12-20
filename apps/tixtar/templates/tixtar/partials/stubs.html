@@ -1,0 +1,36 @@
+<div class="show-grid stub-grid wallet-grid">
+{% for ticket in page %}
+  {% with number=ticket.code|default:ticket.ref|stringformat:"05d" %}
+  <article data-ticket{% if ticket.priority == 0 %} class="new-ticket"{% endif %}>
+    <a class="ticket-stub" href="{% if ticket.source == 'record' %}{% url 'tixtar:journal' ticket.ref %}{% else %}{% url 'tixtar:detail' ticket.ref %}{% endif %}"
+       data-title="{{ ticket.label }}" data-artist="{{ ticket.act }}" data-venue="{{ ticket.place|default:'場地待定' }}"
+       data-date="{{ ticket.day|date:'Y/m/d' }}" data-category="{{ ticket.genre|default:'現場演出' }}"
+       data-sale="{{ ticket.attendance }}" data-code="{% if ticket.code %}TX{% else %}TR{% endif %}-{{ number }}">
+      <div class="wallet-art" data-x="{{ ticket.crop.x|default_if_none:50 }}" data-y="{{ ticket.crop.y|default_if_none:50 }}" data-zoom="{{ ticket.crop.zoom|default:100 }}">
+        <span aria-hidden="true">♫</span>
+        {% if ticket.has_poster %}<img loading="lazy" src="{{ ticket.poster_url }}" alt="{{ ticket.label }} 海報">{% endif %}
+      </div>
+      <div class="stub-main">
+        <small>{{ ticket.genre|default:"現場演出" }} · {{ ticket.attendance }}</small>
+        <h3 title="{{ ticket.label }}">{{ ticket.label }}</h3>
+        {% if ticket.act %}<p class="stub-artist">{{ ticket.act }}</p>{% endif %}
+        <p class="stub-meta">{{ ticket.day|date:"Y/m/d" }} · {{ ticket.place|default:"場地待定" }}</p>
+      </div>
+      <div class="stub-side"><span>ADMIT ONE</span><strong>{% if ticket.code %}TX{% else %}TR{% endif %}-{{ number }}</strong></div>
+    </a>
+    <div class="stub-tools">
+      {% if ticket.poster_url %}<button type="button" data-wallet-poster="{{ ticket.poster_url }}" {% if ticket.custom %}data-custom{% endif %} aria-label="編輯 {{ ticket.label }} 的個人海報">{% if ticket.has_poster %}編輯圖片{% else %}新增海報{% endif %}</button>{% endif %}
+      <button type="button" data-stub-png aria-label="下載 {{ ticket.label }} 票根 PNG">下載 PNG</button>
+      <button type="button" data-stub-share aria-label="分享 {{ ticket.label }} 票根">分享票根</button>
+    </div>
+    {% if section == "wallet" %}
+    <button type="button" class="tile-link" data-visibility="{% url 'tixtar:wallet-visibility' ticket.source ticket.ref %}"
+            value="{% if mode == 'removed' %}restore{% else %}remove{% endif %}">{% if mode == "removed" %}還原票根{% else %}從票夾移除{% endif %}<span class="sr-only"> {{ ticket.label }}</span></button>
+    {% endif %}
+    <small role="status" data-stub-status></small>
+  </article>
+  {% endwith %}
+{% empty %}
+  <p class="empty">{% if mode == "removed" and not keyword %}沒有已移除的票根。{% elif keyword %}找不到符合的票根，請換個關鍵字。{% else %}{% if section == "stubs" %}這一年{% endif %}{% if mode == "all" %}還沒有票根。{% else %}還沒有{% if upcoming %}即將參加{% else %}已參加{% endif %}的演出。{% endif %}<a class="back" href="{% url 'tixtar:global-record-create' %}">新增參加紀錄</a>{% endif %}</p>
+{% endfor %}
+</div>

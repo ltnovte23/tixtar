@@ -1,0 +1,4 @@
+<span class="artist-avatar" aria-hidden="true">
+  {{ person.name|slice:":1"|upper }}
+  {% if person.portrait %}<img loading="lazy" decoding="async" referrerpolicy="no-referrer" alt="" src="{{ person.portrait }}">{% endif %}
+</span>

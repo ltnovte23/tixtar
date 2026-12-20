@@ -1,0 +1,110 @@
+name: tixtar-classroom
+x-backends: &backends
+  db: {condition: service_healthy}
+  redis: {condition: service_healthy}
+
+x-app: &app
+  image: tixtar-classroom:local
+  environment:
+    DJANGO_SETTINGS_MODULE: config.settings.prod
+    DJANGO_SECRET_KEY: ${DEMO_SECRET:?Run docker/init_env.py}
+    DATABASE_URL: postgres://tixtar:${DEMO_POSTGRES_PASSWORD:?missing}@db:5432/tixtar
+    REDIS_HOST: redis
+    REDIS_PASSWORD: ${DEMO_REDIS_PASSWORD:?missing}
+    DJANGO_ALLOWED_HOSTS: ${DJANGO_ALLOWED_HOSTS:?missing DJANGO_ALLOWED_HOSTS},localhost
+    DJANGO_CSRF_TRUSTED_ORIGINS: ${DJANGO_CSRF_TRUSTED_ORIGINS:?missing DJANGO_CSRF_TRUSTED_ORIGINS}
+    DJANGO_TRUST_PROXY: "1"
+    TIXTAR_LOCAL_PREVIEW: "1"
+    RESEND_API_KEY: ${RESEND_API_KEY:-}
+    RESEND_FROM_EMAIL: ${RESEND_FROM_EMAIL:-}
+    R2_ACCOUNT_ID: ${R2_ACCOUNT_ID:-}
+    R2_BUCKET_NAME: ${R2_BUCKET_NAME:-}
+    R2_ACCESS_KEY_ID: ${R2_ACCESS_KEY_ID:-}
+    R2_SECRET_ACCESS_KEY: ${R2_SECRET_ACCESS_KEY:-}
+  volumes:
+    - uploads:/app/media
+    - exports:/app/private
+  depends_on:
+    <<: *backends
+    web: {condition: service_healthy}
+
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: tixtar
+      POSTGRES_DB: tixtar
+      POSTGRES_PASSWORD: ${DEMO_POSTGRES_PASSWORD:?missing}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "PGPASSWORD=$$POSTGRES_PASSWORD psql -h 127.0.0.1 -U tixtar -d tixtar -Atqc 'SELECT 1' | grep -qx 1"]
+      interval: 5s
+      timeout: 4s
+      retries: 20
+  redis:
+    image: redis:7-alpine
+    environment:
+      REDISCLI_AUTH: ${DEMO_REDIS_PASSWORD:?missing}
+    command: ['sh', '-ec', 'exec redis-server --appendonly yes --requirepass "$$REDISCLI_AUTH"']
+    volumes:
+      - redisdata:/data
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli ping | grep -qx PONG"]
+      interval: 5s
+      timeout: 4s
+      retries: 15
+  web:
+    <<: *app
+    command: ["sh", "docker/web.sh"]
+    build:
+      context: .
+      target: production
+    ports:
+      - "127.0.0.1:18000:8000"
+    depends_on: *backends
+    healthcheck:
+      test: ["CMD", "python", "docker/health.py"]
+      interval: 8s
+      timeout: 5s
+      start_period: 45s
+      retries: 8
+  worker:
+    <<: *app
+    stop_grace_period: 1m
+    command: ["celery", "-A", "config", "worker", "-l", "INFO", "--concurrency=2"]
+    healthcheck:
+      test: ["CMD-SHELL", "celery -A config inspect ping -d celery@$$HOSTNAME --timeout=4 | grep -q pong"]
+      interval: 30s
+      start_period: 20s
+      timeout: 12s
+      retries: 3
+  beat:
+    <<: *app
+    scale: 1
+    command: ["celery", "-A", "config", "beat", "-l", "INFO", "--scheduler=django_celery_beat.schedulers:DatabaseScheduler", "--pidfile=/tmp/beat.pid"]
+    healthcheck:
+      test: ["CMD-SHELL", "test -s /tmp/beat.pid && kill -0 $$(cat /tmp/beat.pid)"]
+      interval: 20s
+      start_period: 15s
+      timeout: 4s
+      retries: 3
+  tunnel:
+    image: cloudflare/cloudflared:latest
+    profiles: ["tunnel"]
+    depends_on:
+      web: {condition: service_healthy}
+    environment:
+      TUNNEL_TOKEN: ${TUNNEL_TOKEN:-}
+    command: ["tunnel", "--no-autoupdate", "--metrics", "127.0.0.1:2000", "run"]
+    healthcheck:
+      test: ["CMD", "cloudflared", "tunnel", "ready", "--metrics", "127.0.0.1:2000"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  pgdata:
+  redisdata:
+  uploads:
+  exports:

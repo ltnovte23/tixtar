@@ -1,0 +1,66 @@
+{% extends "tixtar/base.html" %}
+{% load static %}
+{% block title %}
+探索活動｜Tixtar
+{% endblock %}
+{% block width %}
+max-w-6xl
+{% endblock %}
+{% block tixtar_content %}
+<section id="explore" class="mt-4 space-y-4 scroll-mt-24">
+  <div class="flex items-center justify-between px-2">
+    <h1 class="text-xl font-black text-stone-800">探索活動</h1>
+    {% if user.is_authenticated %}<a href="{% url 'tixtar:event-create' %}?next={% url 'tixtar:explore' %}" class="text-xs font-bold text-blue-600 bg-blue-50 px-3 py-1.5 rounded-xl hover:bg-blue-100 transition">
+      ＋ 新增演出活動
+    </a>{% endif %}
+  </div>
+
+  <form id="explore-search" class="paper-card rounded-2xl p-3">
+    <div class="flex gap-2">
+    <input class="flex-1 min-w-0 bg-transparent px-2" type="search" aria-label="搜尋公開活動" name="q" value="{{ request.GET.explore }}" placeholder="搜尋演唱會、藝人或地點">
+    <button class="rounded-xl bg-stone-800 text-white px-4 py-2">搜尋</button></div>
+    {% include "tixtar/partials/filters.html" %}
+  </form>
+  {% if user.is_authenticated %}{% url 'tixtar:events-page' as endpoint %}{% else %}{% url 'tixtar:public-events' as endpoint %}{% endif %}
+  <div class="hub-links"><a href="#public-lists">公開清單</a><a href="#public-calendar">公開行事曆</a>{% if user.is_authenticated %}<a href="#popular">熱門演出</a><a href="#sales">即將開賣</a><a href="#directory">藝人與主辦方</a>{% endif %}</div>
+  <div class="flex justify-between items-center gap-2 text-sm text-stone-600">
+    <span>全部公開活動 · 依演出時間自動分類</span>
+    <a class="text-blue-700 whitespace-nowrap" href="#past">跳至已結束 ↓</a>
+  </div>
+  <section class="space-y-3 pt-3" id="upcoming">
+    <h3 class="text-lg font-bold text-blue-800">即將舉行</h3>
+    <p class="text-sm text-stone-600">含進行中的演出。未設定結束時間的場次會在演出日結束後移入「已結束」。</p>
+    {% include "tixtar/partials/panel.html" with key="upcoming" label="即將舉行" endpoint=endpoint|add:"?period=upcoming" %}
+  </section>
+  <section class="space-y-3 pt-6 border-t scroll-mt-24" id="past">
+    <h3 class="text-lg font-bold text-stone-700">已結束</h3>
+    {% include "tixtar/partials/panel.html" with key="past" label="已結束" endpoint=endpoint|add:"?period=past" %}
+  </section>
+  <section class="space-y-3 pt-6 border-t" id="undated">
+    <h3 class="text-lg font-bold text-stone-700">日期待定</h3>
+    {% include "tixtar/partials/panel.html" with key="undated" label="日期待定" endpoint=endpoint|add:"?period=undated" %}
+  </section>
+</section>
+{% if user.is_authenticated %}
+{% include "tixtar/partials/collection.html" with mode="popular" title="熱門演出" params="?mode=popular" %}
+{% include "tixtar/partials/collection.html" with mode="sales" title="即將開賣" params="?mode=sales" %}
+{% endif %}
+{% include "tixtar/partials/explore_calendar.html" %}
+{% if user.is_authenticated %}
+{% url 'tixtar:people' as people %}
+<section class="hub-section" id="directory"><h2>藝人與主辦方</h2>
+<form class="filters" id="directory-search"><input name="q" type="search" aria-label="名稱或別名" placeholder="名稱或別名"><button class="action">搜尋</button></form>
+{% include "tixtar/partials/panel.html" with key="directory" label="藝人與主辦方" endpoint=people %}
+</section>
+{% endif %}
+<section class="hub-section" id="public-lists">
+  <h2>公開活動清單</h2>
+  <form class="filters" id="public-lists-search"><input type="search" name="q" aria-label="搜尋公開清單" placeholder="搜尋清單名稱"><button class="action">搜尋</button></form>
+  {% url 'tixtar:public-lists' as public_lists %}
+  {% include "tixtar/partials/panel.html" with key="public-lists" endpoint=public_lists label="公開清單" %}
+</section>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{% static 'tixtar/js/overview.js' %}" defer></script>
+{% endblock %}

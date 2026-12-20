@@ -1,0 +1,20 @@
+<div id="record-picker" class="my-5">
+  <div class="stub-head">
+    <label class="font-bold" for="record-query">演出活動{% if not record %}（必填）{% endif %}</label>
+    <a class="back" href="{% url 'tixtar:event-create' %}?next={{ request.path|urlencode }}">＋ 新增演出活動</a>
+  </div>
+  <form id="record-options-search" data-lazy="true" role="search">
+    <input id="record-query" type="search" name="q" autocomplete="off" class="w-full my-2"
+           aria-controls="record-results" aria-expanded="false"
+           placeholder="點選查看活動，或搜尋演唱會、藝人、城市或場地">
+  </form>
+  <input type="hidden" form="record-form" name="event" value="{{ selected_event.pk|default:'' }}"
+         data-title="{% if selected_event %}{{ selected_event.title }}{% elif record %}{{ record.event_title }}{% endif %}" {% if not record %}data-required{% endif %}>
+  <small id="chosen-event" role="status">{% if selected_event %}已選擇 {{ selected_event.title }}{% elif record %}目前紀錄：{{ record.event_title }}{% else %}找不到場次時，請按「＋ 新增演出活動」。{% endif %}</small>
+  {{ form.event.errors }}
+  <div id="record-results" hidden>
+    {% url 'tixtar:record-options' as endpoint %}
+    {% include "tixtar/partials/panel.html" with key="record-options" label="演出活動" %}
+    <button type="button" data-close class="back my-2">收起活動</button>
+  </div>
+</div>

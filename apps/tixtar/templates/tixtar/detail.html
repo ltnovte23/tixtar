@@ -1,0 +1,148 @@
+{% extends "tixtar/base.html" %}
+{% load static photo_tags %}
+{% block width %}max-w-5xl{% endblock %}
+{% block title %}{{ event.title }}｜Tixtar{% endblock %}
+{% block og_title %}{{ event.title }}｜Tixtar{% endblock %}
+{% block og_description %}{{ event.artist }} · {{ event.event_date|date:"Y/m/d H:i"|default:"開演待定" }} · {{ event.city }} {{ event.venue|default:"場地待定" }}{% endblock %}
+{% block meta_description %}{{ event.title }}｜{{ event.artist }}，{{ event.event_date|date:"Y/m/d H:i"|default:"開演待定" }}於{{ event.city }}{{ event.venue|default:"場地待定" }}。{% if event.prices %}票價：{{ event.prices }}。{% endif %}{% endblock %}
+{% block extra_meta %}
+{% if event.is_public and not event.removed %}
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "Event",
+  "name": "{{ event.title|escapejs }}",
+  {% if event.event_date %}"startDate": "{{ event.event_date|date:'c' }}",{% endif %}
+  {% if event.end_date %}"endDate": "{{ event.end_date|date:'c' }}",{% endif %}
+  "eventStatus": "{% if event.state == 'cancelled' %}https://schema.org/EventCancelled{% elif event.state == 'postponed' %}https://schema.org/EventPostponed{% else %}https://schema.org/EventScheduled{% endif %}",
+  "location": {
+    "@type": "Place",
+    "name": "{{ event.venue|default:event.city|default:'場地待定'|escapejs }}",
+    "address": "{{ event.country|escapejs }} {{ event.city|escapejs }}"
+  }{% if event.artist %},
+  "performer": {"@type": "PerformingGroup", "name": "{{ event.artist|escapejs }}"}{% endif %}{% if event.description %},
+  "description": "{{ event.description|truncatechars:200|escapejs }}"{% endif %}
+}
+</script>
+{% endif %}
+{% endblock %}
+{% block tixtar_content %}
+<div class="hub">
+<a class="back" href="{% if user.is_authenticated %}{% url 'tixtar:list-list' %}{% else %}{% url 'core:home' %}{% endif %}">← {% if user.is_authenticated %}我的行程{% else %}回首頁{% endif %}</a>
+{% for message in messages %}<p role="status">{{ message }}</p>{% endfor %}
+<article class="feature">
+<div class="cover">{% if event.poster_key or event.has_custom_poster %}<img src="{% url 'tixtar:poster' event.pk %}{% if event.has_custom_poster %}?v={{ plan.updated|date:'U' }}{% endif %}" class="art-backdrop" alt="" aria-hidden="true"><img src="{% url 'tixtar:poster' event.pk %}{% if event.has_custom_poster %}?v={{ plan.updated|date:'U' }}{% endif %}" alt="{{ event.title }} 海報">{% else %}<span>{{ event.artist|default:event.title }}</span>{% endif %}<b>{% if event.has_custom_poster %}個人海報 · {% endif %}{{ event.sale_label }}</b></div>
+<div><small>{{ event.category }} · {% if event.removed %}已下架{% elif event.is_public %}公開演出{% else %}私人演出{% endif %}</small>
+<h1>{{ event.title }}</h1>
+{% if not event.has_custom_poster %}{% photo_credit event.poster_key %}{% endif %}
+<p>{{ event.artist }}</p>
+{% if user.is_authenticated %}<div class="hub-links">{% for p in event.people.all %}<a href="{% url 'tixtar:profile' p.pk %}">{{ p.get_kind_display }} · {{ p.name }} ↗</a>{% endfor %}</div>{% endif %}
+<p>{{ event.event_date|date:"Y/m/d H:i"|default:"開演待定" }} {% if event.end_date %}至 {{ event.end_date|date:"m/d H:i" }}{% endif %} · 台北時間</p>
+{% if event.doors %}<p>入場　{{ event.doors|date:"m/d H:i" }}</p>{% endif %}
+<p>{{ event.country }} {{ event.city }} {{ event.venue|default:"場地待定" }}</p>
+{% if conflict %}<p class="warning">與你的其他行程重疊，請確認時間。</p>{% endif %}
+{% if user.is_authenticated %}
+  {% include "tixtar/partials/plan.html" %}
+  <div class="hub-links"><a href="{% url 'tixtar:global-record-create' %}?event_id={{ event.pk }}">＋ 加入行程</a>
+  <a href="#notify">設定提醒</a>{% if google %}<a href="{{ google }}" target="_blank" rel="noopener noreferrer">Google Calendar ↗</a>{% endif %}</div>
+{% else %}
+  <div class="hub-links"><a class="action" href="{% url 'account_login' %}?next={{ request.path|urlencode }}">登入收藏與設定提醒</a>
+  {% if google %}<a href="{{ google }}" target="_blank" rel="noopener noreferrer">Google Calendar ↗</a>{% endif %}</div>
+{% endif %}
+</div></article>
+
+{% if user.is_authenticated %}
+<details class="surface" id="my-poster">
+  <summary>{% if event.has_custom_poster %}管理我的個人海報（目前僅自己可見）{% else %}自訂我的個人海報（僅自己可見）{% endif %}</summary>
+  <p>你可以上傳自己喜歡的照片或票卡圖取代此活動的海報。此海報<strong>僅你本人登入後可見</strong>，不會影響其他會員看到的活動海報。</p>
+  <form method="post" action="{% url 'tixtar:my-poster' event.pk %}" enctype="multipart/form-data" class="filters">
+    {% csrf_token %}
+    <div>
+      <label for="id_personal_poster">選擇海報圖片（JPG、PNG 或 WebP，最多 5 MB、1600 萬像素）</label>
+      <input id="id_personal_poster" type="file" name="poster" accept="image/jpeg,image/png,image/webp" required>
+    </div>
+    <button type="submit" class="action">儲存個人海報</button>
+  </form>
+  {% if event.has_custom_poster %}
+  <form method="post" action="{% url 'tixtar:my-poster' event.pk %}" class="mt-2">
+    {% csrf_token %}
+    <button type="submit" name="action" value="reset" class="warning">恢復預設活動海報</button>
+  </form>
+  {% endif %}
+</details>
+{% endif %}
+
+<section class="surface" id="ticket-stub-section" data-ticket>
+  <div class="stub-head">
+    <h2>數位票根收藏卡</h2>
+    <div class="hub-links">
+      <button type="button" class="action" data-stub-png>下載票根 PNG</button>
+      <button type="button" data-stub-share>分享票根</button>
+    </div>
+  </div>
+  <div class="ticket-stub" id="ticket-stub"
+       data-title="{{ event.title }}"
+       data-artist="{{ event.artist|default:event.title }}"
+       data-date="{{ event.event_date|date:'Y/m/d H:i'|default:'開演待定' }}"
+       data-venue="{{ event.country }} {{ event.city }} {{ event.venue|default:'場地待定' }}"
+       data-category="{{ event.category|default:'現場演出' }}"
+       data-sale="{{ event.sale_label }}"
+       data-platform="{{ event.platform }}"
+       data-prices="{{ event.prices }}"
+       data-code="TX-{{ event.pk|stringformat:'05d' }}">
+    <div class="stub-main">
+      <small>{{ event.category|default:"現場演出" }} · {{ event.sale_label }}</small>
+      <h3>{{ event.title }}</h3>
+      {% if event.artist %}<p class="stub-artist">{{ event.artist }}</p>{% endif %}
+      <p class="stub-meta">{{ event.event_date|date:"Y/m/d H:i"|default:"開演待定" }} · 台北時間</p>
+      <p class="stub-meta">{{ event.country }} {{ event.city }} {{ event.venue|default:"場地待定" }}</p>
+    </div>
+    <div class="stub-side" aria-hidden="true">
+      <span>ADMIT ONE</span>
+      <strong>TX-{{ event.pk|stringformat:"05d" }}</strong>
+      {% if event.platform %}<em>{{ event.platform }}</em>{% endif %}
+    </div>
+  </div>
+  <small id="stub-status" data-stub-status role="status"></small>
+</section>
+
+<section class="surface"><h2>售票與入場</h2>
+{% if event.sale == "ended" or event.sale == "cancelled" or event.sale == "postponed" %}
+<p>{{ event.sale_label }}{% if event.platform %} · {{ event.platform }}{% endif %}</p>
+{% else %}
+<p>{{ event.platform }}　{{ event.ticket_time|date:"Y/m/d H:i"|default:"開賣時間待定" }} {% if event.sale == "soon" %}<b data-until="{{ event.ticket_time|date:'c' }}"></b>{% endif %}</p>
+{% endif %}
+<p>{{ event.prices }}</p>
+<div class="hub-links">{% if event.ticket_link and event.sale != "ended" and event.sale != "cancelled" and event.sale != "postponed" %}<a rel="noreferrer" target="_blank" href="{{ event.ticket_link }}">前往售票 ↗</a>{% endif %}
+{% if event.official %}<a href="{{ event.official }}" rel="noreferrer" target="_blank">活動來源 ↗</a>{% endif %}
+{% if event.organizer_url %}<a href="{{ event.organizer_url }}" rel="noreferrer" target="_blank">主辦方官網 ↗</a>{% endif %}
+{% if event.venue %}<a href="https://www.google.com/maps/search/?api=1&query={{ map_query|urlencode }}" target="_blank" rel="noreferrer">地圖與路線 ↗</a>{% endif %}</div>
+{% if event.seat_key %}<a href="{% url 'tixtar:seat' event.pk %}"><img loading="lazy" class="max-h-96" src="{% url 'tixtar:seat' event.pk %}" alt="座位圖，點擊放大"></a>{% endif %}
+<h2>演出資訊</h2>{{ event.description|default:"尚無活動介紹"|linebreaks }}
+<p>主辦　{{ event.organizer|default:"未提供" }}</p>
+{% if event.transit %}<h3>交通</h3>{{ event.transit|linebreaks }}{% endif %}
+{% if event.support_group or event.support_info %}<h3>應援 · {{ event.support_group|default:"" }}</h3>{{ event.support_info|linebreaks }}{% endif %}
+<small>更新於 {{ event.updated_at|date:"Y/m/d H:i" }} · 資訊由會員提供，請以官方公告為準。無結束時間時行事曆暫估兩小時。</small></section>
+{% if user.is_authenticated %}
+<form method="post" class="surface" id="notify">{% csrf_token %}<h2>電子郵件提醒</h2>
+<p>只寄到已驗證的主要信箱。清空選項並儲存即可取消。</p>
+{{ reminders.alerts }}{{ reminders.alerts.errors }}{{ reminders.custom.label_tag }} {{ reminders.custom }}{{ reminders.custom.errors }}
+<button class="action" name="action" value="remind">儲存提醒</button></form>
+{% if event.owner_id == user.pk %}
+<div class="hub-links"><a href="{% url 'tixtar:event-edit' event.pk %}">編輯活動</a>
+{% if event.removed %}
+  <form method="post">{% csrf_token %}<button class="action" name="action" value="restore">重新上架活動</button></form>
+{% else %}
+  <details><summary>下架活動</summary><form method="post">{% csrf_token %}<p>下架後會從公開列表隱藏，但其他會員的收藏與參加紀錄仍會保留；你之後也能隨時重新上架。</p><button class="warning" name="action" value="remove">確認下架</button></form></details>
+{% endif %}</div>
+{% elif event.is_public %}<details class="surface"><summary>回報錯誤或檢舉</summary><form method="post">{% csrf_token %}<input required maxlength="500" name="reason" aria-label="回報原因" placeholder="請說明原因"><button name="action" value="report" class="action">送交管理員</button></form></details>{% endif %}
+{% include "tixtar/partials/collection.html" with title="相關演出" mode="related" params=related %}
+{% elif public_related %}
+<section class="hub-section"><h2>相關演出</h2>
+<div class="show-grid">{% for item in public_related %}
+<article class="show-tile"><a href="{% url 'tixtar:detail' item.pk %}"><div class="cover">{% if item.poster_key %}<img loading="lazy" src="{% url 'tixtar:poster' item.pk %}" class="art-backdrop" alt="" aria-hidden="true"><img loading="lazy" src="{% url 'tixtar:poster' item.pk %}" alt="{{ item.title }} 海報">{% else %}<span>{{ item.artist|default:item.title|truncatechars:28 }}</span>{% endif %}<b>{{ item.sale_label }}</b></div><div class="tile-text"><small>{{ item.category|default:"演出" }}　{{ item.artist }}</small><h3>{{ item.title }}</h3><p>{{ item.event_date|date:"Y/m/d H:i"|default:"開演待定" }}</p><p>{{ item.city }} {{ item.venue|default:"場地待定" }}</p></div></a></article>
+{% endfor %}</div></section>
+{% endif %}
+</div>
+{% endblock %}
+{% block extra_js %}<script defer src="{% static 'tixtar/js/ticket_stub.js' %}"></script>{% if user.is_authenticated %}<script defer src="{% static 'tixtar/js/overview.js' %}"></script>{% endif %}{% endblock %}

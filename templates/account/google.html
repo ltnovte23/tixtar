@@ -1,0 +1,16 @@
+{% load socialaccount static %}
+{% get_providers as providers %}
+{% for provider in providers %}
+  {% if provider.id == "google" %}
+    <div class="my-4 flex items-center gap-3 text-sm text-gray-500">
+      <span class="flex-1 border-t"></span>或<span class="flex-1 border-t"></span>
+    </div>
+    <form method="post" action="{% provider_login_url 'google' process='login' %}">
+      {% csrf_token %}
+      <button type="submit" class="flex w-full items-center justify-center gap-3 rounded-xl border border-[#747775] bg-white px-3 py-3 text-sm font-medium text-[#1f1f1f] hover:bg-gray-50">
+        <img src="{% static 'core/images/google-g.svg' %}" width="20" height="20" alt="">
+        使用 Google 登入
+      </button>
+    </form>
+  {% endif %}
+{% endfor %}

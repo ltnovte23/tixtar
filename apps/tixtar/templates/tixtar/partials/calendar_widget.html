@@ -1,0 +1,20 @@
+{% now "Y-m-d" as today %}
+<form class="filters" data-calendar-form id="{% if personal %}calendar{% else %}public-calendar{% endif %}-search">
+<input type="date" name="day" aria-label="日期" value="{{ today }}" required>
+<select name="view" aria-label="顯示模式"><option value="month">月曆</option><option value="week">週曆</option><option value="agenda">本月清單</option></select>
+<button class="action">顯示</button>
+<div class="hub-links calendar-actions">
+  <button type="button" data-shift="-1">← 前一期</button>
+  <button type="button" data-shift="1">下一期 →</button>
+  {% if personal %}
+    <a href="{% url 'tixtar:ics' %}" aria-label="下載我的行程 .ics">下載<span>我的行程</span> .ics</a>
+  {% endif %}
+</div>
+</form>
+{% url 'tixtar:calendar-page' as cal_url %}
+{% if personal %}
+<p role="status" id="calendar-feedback"></p>
+{% include "tixtar/partials/panel.html" with key="calendar" label="行程與開賣" endpoint=cal_url|add:"?scope=mine" %}
+{% else %}
+{% include "tixtar/partials/panel.html" with key="public-calendar" label="公開活動與開賣" endpoint=cal_url %}
+{% endif %}

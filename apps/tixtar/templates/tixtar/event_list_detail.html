@@ -1,0 +1,66 @@
+{% extends "tixtar/base.html" %}
+{% load static %}
+{% block title %}
+{{ event_list.name }}｜Tixtar
+{% endblock %}
+{% block width %}
+max-w-4xl
+{% endblock %}
+{% block tixtar_content %}
+{% if messages %}
+<div class="mb-4 space-y-2">{% for message in messages %}<p role="status" class="rounded-xl border border-blue-200 bg-blue-50 px-4 py-2 text-sm font-medium text-blue-900">{{ message }}</p>{% endfor %}</div>
+{% endif %}
+{% include "tixtar/partials/list_cover.html" %}
+<header class="paper-card rounded-3xl p-6 sm:p-10 mb-8 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+  <div>
+    <p class="text-sm font-bold tracking-[.16em] text-blue-600">{% if event_list.is_public %}公開{% else %}私人{% endif %} · 清單代碼：{{ event_list.code }}</p>
+    <h1 class="mt-2 text-3xl font-black text-stone-900">{{ event_list.name }}</h1>
+    <p class="mt-2 text-xs text-stone-500">擁有者：{{ event_list.owner.username }} ｜ 建立於：{{ event_list.created_at|date:"Y-m-d H:i" }}</p>
+  </div>
+  <div class="flex flex-wrap items-center gap-2">
+    <a href="{% url 'tixtar:list-edit' event_list.pk %}" class="inline-flex items-center rounded-xl bg-stone-800 px-4 py-2.5 text-xs font-bold text-white shadow-sm transition hover:bg-stone-700">
+      ✏️ 編輯清單內容
+    </a>
+    <details class="inline-block">
+      <summary class="cursor-pointer rounded-xl border border-red-200 bg-red-50 px-4 py-2.5 text-xs font-bold text-red-700 hover:bg-red-100">刪除清單</summary>
+      <form method="post" action="{% url 'tixtar:list-delete' event_list.pk %}" class="mt-2 rounded-xl border border-red-200 bg-white p-3 text-xs shadow-sm">
+        {% csrf_token %}
+        <p class="mb-2 text-stone-600">刪除清單會一併移除其中的參加紀錄，無法復原。</p>
+        <button type="submit" class="rounded-lg bg-red-600 px-3 py-1.5 font-bold text-white hover:bg-red-700">確認刪除清單</button>
+      </form>
+    </details>
+  </div>
+</header>
+
+<section class="space-y-4">
+  <div class="flex items-center justify-between px-2">
+    <h2 class="text-xl font-black text-stone-800">清單內的關聯活動：</h2>
+    <a href="{% url 'tixtar:event-create' %}?list={{ event_list.pk }}&next={% url 'tixtar:list-detail' event_list.pk %}" class="text-xs font-bold text-blue-600 bg-blue-50 px-3 py-1.5 rounded-xl hover:bg-blue-100 transition">
+      ＋ 新增演出活動
+    </a>
+  </div>
+
+  <form class="filters" id="linked-search"><input type="search" name="q" aria-label="搜尋清單活動" placeholder="搜尋清單活動"><button class="action">搜尋</button></form>
+  {% url 'tixtar:collection' as endpoint %}
+  {% with lid=event_list.pk|stringformat:"s" %}
+  {% include "tixtar/partials/panel.html" with key="linked" label="清單活動" endpoint=endpoint|add:"?mode=linked&id="|add:lid %}
+  {% endwith %}
+</section>
+
+<section class="mt-12 space-y-4">
+  <div class="flex items-center justify-between px-2">
+    <h2 class="text-xl font-black text-stone-800">參加紀錄</h2>
+    <a href="{% url 'tixtar:record-create' event_list.pk %}" class="text-xs font-bold text-emerald-600 bg-emerald-50 px-3 py-1.5 rounded-xl hover:bg-emerald-100 transition">
+      ＋ 新增參加紀錄
+    </a>
+  </div>
+
+  <form class="filters" id="journal-search"><input type="search" name="q" aria-label="搜尋參加紀錄" placeholder="搜尋參加紀錄"><button class="action">搜尋</button></form>
+  {% url 'tixtar:journal-page' as endpoint %}
+  {% with lid=event_list.pk|stringformat:"s" %}
+  {% include "tixtar/partials/panel.html" with key="journal" label="參加紀錄" endpoint=endpoint|add:"?mode=linked&id="|add:lid %}
+  {% endwith %}
+</section>
+{% endblock %}
+
+{% block extra_js %}<script defer src="{% static 'tixtar/js/overview.js' %}"></script>{% endblock %}

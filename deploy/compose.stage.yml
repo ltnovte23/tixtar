@@ -1,0 +1,17 @@
+# Combine with compose.vps.yml. Keep public traffic and scheduled jobs off during import.
+services:
+  web:
+    build:
+      context: ..
+      target: production
+    pull_policy: never
+    ports:
+      - "127.0.0.1:18000:8000"
+  worker:
+    pull_policy: never
+    profiles: ["jobs"]
+  beat:
+    pull_policy: never
+    profiles: ["jobs"]
+  tunnel:
+    profiles: ["public"]

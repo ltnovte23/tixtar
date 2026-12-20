@@ -1,0 +1,3 @@
+<div class="plan" data-plan="{% url 'tixtar:plan' event.pk %}">
+<button type="button" data-star aria-label="收藏 {{ event.title }}" aria-pressed="{{ event.saved|yesno:'true,false' }}">{% if event.saved %}♥{% else %}♡{% endif %}</button>
+<select aria-label="{{ event.title }} 參加狀態" data-state><option value="">設定參加狀態</option>{% for value,title in states %}<option value="{{ value }}" {% if event.progress == value %}selected{% endif %}>{{ title }}</option>{% endfor %}</select><small role="status"></small></div>

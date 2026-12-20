@@ -1,0 +1,127 @@
+{% extends "tixtar/base.html" %}
+{% load static %}
+{% block title %}{% if object %}編輯演出活動{% else %}新增演出活動{% endif %}｜Tixtar{% endblock %}
+{% block page_head %}
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css">
+<link rel="stylesheet" href="{% static 'tixtar/css/forms.css' %}">
+<link rel="stylesheet" href="{% static 'tixtar/css/event_form.css' %}">
+{% endblock %}
+{% block tixtar_content %}
+<section class="paper-card rounded-3xl p-6 sm:p-10">
+  <h1 class="text-2xl font-black mb-6">{% if object %}編輯演出活動{% else %}新增演出活動{% endif %}</h1>
+  <form method="post" enctype="multipart/form-data" class="space-y-4 show-form">
+    {% csrf_token %}
+    <input type="hidden" name="next" value="{{ request.GET.next }}">
+    {% if form.errors %}
+      <div role="alert" class="rounded-xl bg-red-50 p-4 text-sm text-red-700 border border-red-200">
+        請修正下方欄位。若有海報，請重新選擇。{{ form.errors }}
+      </div>
+    {% endif %}
+    <div>
+      <label for="id_title">活動名稱 <span class="text-red-700 text-xs">必填</span></label>
+      {{ form.title }}{{ form.title.errors }}
+      <small>其他欄位皆可留空。</small>
+    </div>
+    {% if form.duplicate %}<a href="{% url 'tixtar:detail' form.duplicate.pk %}" target="_blank">查看相似活動 ↗</a>
+    <p><label for="confirm">確認為不同場次</label><input id="confirm" type="checkbox" name="confirm_duplicate"></p>{% endif %}
+    <small>多位藝人或主辦方可用頓號「、」分隔。公開演出的名稱會加入共用名錄。</small>
+    {% include "tixtar/partials/name_picker.html" with field=form.artist %}
+    {% include "tixtar/partials/name_picker.html" with field=form.organizer %}
+    <div>{{ form.category.label_tag }}{{ form.category }}{{ form.category.errors }}</div>
+    <p><label for="id_is_private">設為私人活動</label>{{ form.is_private }}</p>
+    <small>勾選後僅自己可見。公開後，所有人都能查看活動資訊、海報與座位圖。</small>
+    <div><label for="id_event_date">開始時間（台北時間）</label>{{ form.event_date }}{{ form.event_date.errors }}</div>
+    <div>{{ form.end_date.label_tag }}{{ form.end_date }}{{ form.end_date.errors }}</div>
+{% include "tixtar/partials/name_picker.html" with field=form.country single=True %}
+<div>{{ form.doors.label_tag }}{{ form.doors }}</div>{% include "tixtar/partials/name_picker.html" with field=form.city single=True %}
+    {% include "tixtar/partials/name_picker.html" with field=form.venue single=True %}
+    <p><label for="id_is_free">免費活動</label>{{ form.is_free }}</p>
+    <div>{{ form.ticket_time.label_tag }}{{ form.ticket_time }}{{ form.ticket_time.errors }}</div>
+{% include "tixtar/partials/name_picker.html" with field=form.platform single=True %}
+<div>{{ form.prices.label_tag }}{{ form.prices }}</div>
+<div>{{ form.state.label_tag }}{{ form.state }}</div><div>{{ form.ticket_link.label_tag }}{{ form.ticket_link }}{{ form.ticket_link.errors }}</div>
+<div>{{ form.official.label_tag }}{{ form.official }}</div>
+<div>{{ form.organizer_url.label_tag }}{{ form.organizer_url }}</div>
+<div>{{ form.description.label_tag }}{{ form.description }}</div>
+<div>{{ form.transit.label_tag }}{{ form.transit }}</div>
+<div>{{ form.seating.label_tag }}{{ form.seating }}</div><div>{{ form.support_group.label_tag }}{{ form.support_group }}{{ form.support_group.errors }}
+<button type="button" class="back mt-2" id="new-group">＋ 新增應援群組</button>
+<small role="status" id="group-status"></small></div>
+    <div>{{ form.support_info.label_tag }}{{ form.support_info }}{{ form.support_info.errors }}</div>
+    <div>
+      <label for="id_poster">演出封面（建議直式海報）</label>
+      {% if object.poster_key %}
+      <img src="{% url 'tixtar:poster' object.pk %}?art=cover" class="mx-auto max-h-80 rounded-xl" alt="目前活動海報">
+      <small>選擇新圖即可替換，留空保留原圖。</small>
+      {% endif %}
+      {{ form.poster }}{{ form.poster.errors }}
+      <small role="status" id="poster-status">JPG、PNG 或 WebP，最多 5 MB、1600 萬像素。</small>
+      <img hidden id="preview" alt="演出海報預覽" class="mx-auto mt-3 max-h-80 rounded-xl">
+      <button hidden type="button" id="clear-poster" class="text-sm py-3 text-blue-700">取消選取新海報</button>
+    </div>
+      <div>{{ form.ticket_art.label_tag }}
+        {% if object.ticket_art_key %}<img src="{% url 'tixtar:poster' object.pk %}?art=ticket" class="mx-auto max-h-40 rounded-xl" alt="目前票根橫圖">{% endif %}{{ form.ticket_art }}{{ form.ticket_art.errors }}
+        <small>供票夾、年度回顧與下載使用。未設定時沿用演出封面，個人票根圖片優先。</small>
+      </div>
+    {% if not object %}
+    <section class="surface">
+      <h2 class="font-bold">加入活動清單（選填）</h2>
+      <div id="target-list">
+        {% for item in selected_lists %}
+          <input type="hidden" name="target_list" value="{{ item.pk }}" data-name="{{ item.name }}" data-link="{% url 'tixtar:list-detail' item.pk %}">
+        {% endfor %}
+      </div>
+      <p role="status" id="target-name">{% for item in selected_lists %}已選擇 {{ item.name }} {% empty %}不加入清單{% endfor %}</p>
+      <div id="target-links"></div>
+      <small>加入清單不代表參加，也不會產生票根。私人活動仍僅自己可見。</small>
+      <div class="hub-links">
+        <button type="button" id="clear-list" {% if not selected_lists %}hidden{% endif %}>全部取消</button>
+      </div>
+      <details id="list-chooser">
+        <summary id="choose-list">選擇清單（可複選）</summary>
+        <div class="flex gap-2 my-4">
+          <input form="list-targets-search" name="q" inputmode="search" placeholder="搜尋清單名稱" aria-label="搜尋清單名稱">
+          <button form="list-targets-search" type="submit" class="action shrink-0">搜尋</button>
+        </div>
+  {% url 'tixtar:list-targets' as targets %}
+  {% include "tixtar/partials/panel.html" with key="list-targets" label="我的清單" endpoint=targets %}
+        <button type="button" id="finish-lists" class="action mt-3">完成選擇</button>
+      </details>
+      {{ form.target_list.errors }}
+    </section>
+    {% endif %}
+    <button type="submit" class="w-full mt-6 rounded-xl bg-blue-600 py-3.5 font-bold text-white shadow-sm transition hover:bg-blue-700">
+      {% if object %}儲存變更{% else %}確認送出並建立活動{% endif %}
+    </button>
+    {% if object and not object.is_public or object and object.removed %}
+      <p class="text-sm text-stone-600">以下按鈕會取消私人設定，並將活動發布到探索頁。</p>
+      <button type="submit" name="publish" value="1" class="action w-full">
+        {% if object.removed %}儲存並重新公開上架{% else %}儲存並公開活動{% endif %}
+      </button>
+    {% endif %}
+    <a class="block text-center text-sm text-stone-600" href="{% url 'tixtar:list-list' %}">取消並返回我的行程</a>
+  </form>
+</section>
+{% if not object %}
+<form id="list-targets-search"></form>
+{% endif %}
+<dialog id="group-editor" aria-labelledby="group-title">
+  <form method="post" action="{% url 'tixtar:group-create' %}">
+    {% csrf_token %}
+    <h2 id="group-title" class="text-xl font-bold">新增應援群組</h2>
+    <input type="hidden" name="inline" value="1">
+    <label>群組代號<input name="group_id" maxlength="50" required></label>
+    <label>群組顯示名稱<input name="display_name" maxlength="100" required></label>
+    <small>新增後其他會員也能選用這個群組。</small>
+    <p role="alert"></p>
+    <div class="hub-links"><button class="action" type="submit">新增並選用</button><button type="button">取消</button></div>
+  </form>
+</dialog>
+{% endblock %}
+{% block extra_js %}
+{% if not object %}<script defer src="{% static 'tixtar/js/overview.js' %}"></script>{% endif %}
+<script src="{% static 'tixtar/js/event_form.js' %}" defer></script>
+<script defer src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/flatpickr/dist/l10n/zh.js"></script>
+<script defer src="{% static 'tixtar/js/datetime_picker.js' %}"></script>
+{% endblock %}

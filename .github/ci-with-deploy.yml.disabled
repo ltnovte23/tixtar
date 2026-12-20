@@ -1,0 +1,96 @@
+name: Tixtar
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+permissions: {}
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@v7
+        with:
+          version: "0.9.18"
+          python-version: "3.13"
+      - run: uv sync --frozen
+      - name: Check and test in isolation
+        run: |
+          export DJANGO_SECRET_KEY="$(openssl rand -hex 40)"
+          .venv/bin/python manage.py check
+          .venv/bin/python manage.py makemigrations --check --dry-run
+          .venv/bin/python manage.py collectstatic --noinput
+          .venv/bin/python manage.py test
+          docker compose --env-file deploy/.env.vps.example -f deploy/compose.vps.yml config -q
+          bash -n deploy/deploy.sh
+          bash -n deploy/github-deploy-command
+          SSH_ORIGINAL_COMMAND='deploy main' bash deploy/github-deploy-command && exit 1 || test "$?" = 64
+          bash deploy/deploy.sh main && exit 1 || test "$?" = 64
+  publish:
+    needs: test
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - id: image
+        run: echo "ref=ghcr.io/${GITHUB_REPOSITORY,,}" >> "$GITHUB_OUTPUT"
+      - uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/setup-buildx-action@v4
+      - uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: Dockerfile
+          target: production
+          platforms: linux/amd64
+          push: true
+          tags: |
+            ${{ steps.image.outputs.ref }}:${{ github.sha }}
+            ${{ steps.image.outputs.ref }}:main
+  deploy:
+    needs: publish
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.VPS_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    environment: production
+    concurrency:
+      group: tixtar-production
+      cancel-in-progress: false
+    permissions:
+      id-token: write
+    steps:
+      - uses: tailscale/github-action@v4
+        with:
+          oauth-client-id: ${{ secrets.TS_OAUTH_CLIENT_ID }}
+          audience: ${{ secrets.TS_AUDIENCE }}
+          tags: tag:ci
+          ping: ${{ secrets.VPS_TAILSCALE_HOST }}
+      - name: Deploy verified revision
+        env:
+          HOST: ${{ secrets.VPS_TAILSCALE_HOST }}
+          KEY: ${{ secrets.DEPLOY_SSH_PRIVATE_KEY }}
+          HOST_KEYS: ${{ secrets.VPS_SSH_KNOWN_HOSTS }}
+        run: |
+          set -euo pipefail
+          umask 077
+          [[ "$HOST" =~ ^[a-zA-Z0-9][a-zA-Z0-9.-]+$ ]]
+          tmp=$(mktemp -d)
+          trap 'rm -f "$tmp/key" "$tmp/hosts"; rmdir "$tmp"' EXIT
+          printf '%s\n' "$KEY" > "$tmp/key"
+          printf '%s\n' "$HOST_KEYS" > "$tmp/hosts"
+          unset KEY HOST_KEYS
+          ssh -F /dev/null -i "$tmp/key" -o IdentitiesOnly=yes -o BatchMode=yes \
+            -o ConnectTimeout=15 -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$tmp/hosts" \
+            "deploy@$HOST" "deploy $GITHUB_SHA"

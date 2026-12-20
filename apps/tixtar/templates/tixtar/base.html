@@ -1,0 +1,11 @@
+{% extends "core/base.html" %}
+{% load static %}
+{% block extra_head %}
+  <link rel="stylesheet" href="{% static 'tixtar/css/base.css' %}">
+  {% block page_head %}{% endblock %}
+{% endblock %}
+{% block content %}
+  <main class="mx-auto px-6 py-12 {% block width %}max-w-xl{% endblock %}">
+    {% block tixtar_content %}{% endblock %}
+  </main>
+{% endblock %}

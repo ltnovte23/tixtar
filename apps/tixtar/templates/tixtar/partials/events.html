@@ -1,0 +1,28 @@
+<div class="show-grid">
+{% for event in page %}
+<article class="show-tile">
+<a href="{% url 'tixtar:detail' event.pk %}">
+<div class="cover">
+{% if event.poster_key or event.has_custom_poster %}<img loading="lazy" src="{% url 'tixtar:poster' event.pk %}" class="art-backdrop" alt="" aria-hidden="true"><img loading="lazy" src="{% url 'tixtar:poster' event.pk %}" alt="{{ event.title }} 海報">{% else %}<span>{{ event.artist|default:event.title|truncatechars:28 }}</span>{% endif %}
+<b>{% if event.has_custom_poster %}個人 · {% endif %}{{ event.sale_label }}</b></div>
+<div class="tile-text">
+<small>{% if section == "mine" %}{% if event.removed %}已下架{% elif event.is_public %}公開{% else %}私人{% endif %} · {% endif %}{{ event.category|default:"演出" }}　{{ event.artist }}</small>
+<h3>{{ event.title }}</h3>
+<p>{{ event.event_date|date:"Y/m/d H:i"|default:"開始時間待定" }}{% if event.end_date %} 至 {{ event.end_date|date:"Y/m/d H:i" }}{% endif %}</p>
+<p>{{ event.country }} {{ event.city }} {{ event.venue|default:"場地待定" }}</p>
+{% if event.organizer %}<p>主辦　{{ event.organizer }}</p>{% endif %}
+{% if event.platform or event.prices %}<p class="tile-meta">{% if event.platform %}{{ event.platform }}{% endif %}{% if event.platform and event.prices %} · {% endif %}{% if event.prices %}{{ event.prices|truncatechars:36 }}{% endif %}</p>{% endif %}
+{% if mode == "sales" or event.sale == "soon" %}<b data-until="{{ event.ticket_time|date:'c' }}">開賣倒數</b>{% endif %}
+</div></a>
+{% if user.is_authenticated %}
+{% if event.owner_id == user.pk %}
+<a class="tile-link block" href="{% url 'tixtar:event-edit' event.pk %}">編輯活動與公開設定</a>
+{% endif %}
+{% include "tixtar/partials/plan.html" %}
+<a class="tile-link" href="{% url 'tixtar:global-record-create' %}?event_id={{ event.pk }}">＋ 加入參加紀錄</a>
+{% else %}
+<a class="tile-link" href="{% url 'account_login' %}?next={% url 'tixtar:detail' event.pk %}">登入收藏與設定提醒</a>
+{% endif %}
+</article>
+{% empty %}<p class="empty">{% if keyword %}找不到符合條件的活動。{% elif section == "mine" %}你尚未建立演出活動。{% elif mode == "saved" %}按活動上的愛心即可收藏。{% else %}此分類目前沒有活動。{% endif %}</p>{% endfor %}
+</div>

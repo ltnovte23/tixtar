@@ -1,0 +1,29 @@
+{% extends "tixtar/base.html" %}
+{% load static photo_tags %}
+{% block width %}max-w-5xl{% endblock %}
+{% block title %}{{ person.name }}｜Tixtar{% endblock %}
+{% block tixtar_content %}
+<div class="hub">
+<a class="back" href="{% url 'tixtar:list-list' %}">← 我的行程</a>
+{% for message in messages %}<p role="status">{{ message }}</p>{% endfor %}
+<section class="surface">
+<div class="artist-row artist-profile">
+  {% include "tixtar/partials/artist_avatar.html" %}
+  <div><small>{{ person.get_kind_display }} · {{ person.origin }} {{ person.profile_type }}</small>
+    <h1>{{ person.name }}</h1><p>{{ person.aliases }}</p>
+  </div>
+</div>
+{% photo_credit person.portrait %}
+{% if person.fans %}<p>粉絲名稱　{{ person.fans }}</p>{% endif %}
+<div class="hub-links">{% if person.website %}<a href="{{ person.website }}">官網 ↗</a>{% endif %}{% if person.instagram %}<a href="{{ person.instagram }}">Instagram ↗</a>{% endif %}</div>
+<form method="post">{% csrf_token %}<label><input type="checkbox" name="notify" {% if follow.notify %}checked{% endif %}> 新演出寄信通知</label>
+<button class="action">{% if follow %}更新訂閱{% else %}＋ 追蹤{% endif %}</button>
+{% if follow %}<button name="remove" class="back">取消追蹤</button>{% endif %}</form></section>
+{% with pid=person.pk|stringformat:"s" %}
+{% include "tixtar/partials/collection.html" with title="即將演出" mode="future" params="?mode=future&id="|add:pid %}
+{% include "tixtar/partials/collection.html" with title="歷史演出" mode="history" params="?mode=history&id="|add:pid %}
+{% include "tixtar/partials/collection.html" with title="我參加過的演出" mode="attended" params="?mode=attended&id="|add:pid %}
+{% endwith %}
+</div>
+{% endblock %}
+{% block extra_js %}<script defer src="{% static 'tixtar/js/overview.js' %}"></script>{% endblock %}

@@ -1,0 +1,98 @@
+name: Tixtar CI and GHCR
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    env:
+      PYTHON_DOTENV_DISABLED: "1"
+      DJANGO_SETTINGS_MODULE: config.settings.ci
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.9.18"
+          python-version: "3.13"
+          enable-cache: false
+      - run: uv sync --frozen
+      - name: Check Django, migrations, static files and tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          DJANGO_SECRET_KEY="$(openssl rand -hex 40)"
+          export DJANGO_SECRET_KEY
+          .venv/bin/python manage.py check
+          .venv/bin/python manage.py makemigrations --check --dry-run
+          .venv/bin/python manage.py collectstatic --noinput
+          .venv/bin/python manage.py test
+
+  publish:
+    needs: test
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.test.result == 'success'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Resolve lowercase GHCR name and tags
+        id: image
+        shell: bash
+        run: |
+          set -euo pipefail
+          image="ghcr.io/${GITHUB_REPOSITORY,,}"
+          component='[a-z0-9]+(([._]|__|-+)[a-z0-9]+)*'
+          if ! [[ "$image" =~ ^ghcr\.io/$component/$component$ ]]; then
+            echo "::error::The repository path is not a valid lowercase GHCR image name."
+            exit 1
+          fi
+          [[ "$GITHUB_SHA" =~ ^[0-9a-f]{40}$ ]]
+          echo "ref=$image" >> "$GITHUB_OUTPUT"
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: Dockerfile.prod
+          platforms: linux/amd64
+          push: true
+          labels: org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+          tags: |
+            ${{ steps.image.outputs.ref }}:${{ github.sha }}
+            ${{ steps.image.outputs.ref }}:main
+      - name: Show published tags and pull commands
+        env:
+          IMAGE: ${{ steps.image.outputs.ref }}
+        run: |
+          {
+            echo '### Published Tixtar images'
+            echo '```text'
+            echo "$IMAGE:$GITHUB_SHA"
+            echo "$IMAGE:main"
+            echo '```'
+            echo '### macOS (Intel) / Windows PowerShell (Linux containers)'
+            echo '```'
+            echo "docker pull $IMAGE:$GITHUB_SHA"
+            echo "docker pull $IMAGE:main"
+            echo '```'
+            echo '### Apple Silicon'
+            echo '```'
+            echo "docker pull --platform linux/amd64 $IMAGE:$GITHUB_SHA"
+            echo "docker pull --platform linux/amd64 $IMAGE:main"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"

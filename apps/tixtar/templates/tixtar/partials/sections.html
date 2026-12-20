@@ -1,0 +1,5 @@
+{% include "tixtar/partials/collection.html" with mode="saved" title="我的收藏" params="?mode=saved" %}
+{% url 'tixtar:people' as people %}
+<section class="hub-section" id="following"><h2>我的追蹤</h2>
+{% include "tixtar/partials/panel.html" with key="following" label="追蹤" endpoint=people|add:"?mode=following" %}
+</section>

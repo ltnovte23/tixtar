@@ -1,0 +1,217 @@
+html { scroll-padding-top: 5rem; }
+:focus-visible { outline: 2px solid #2563eb; outline-offset: 3px; }
+.theme-toggle {
+  min-width: 2.25rem;
+  min-height: 2.25rem;
+  border-radius: 9999px;
+  border: 1px solid #d7d3cb;
+  background: rgba(255,255,255,.75);
+  font-size: 1rem;
+  line-height: 1;
+  cursor: pointer;
+}
+html[data-theme="dark"] {
+  color-scheme: dark;
+  --paper: #0f172a;
+  --ink: #e2e8f0;
+  --line: #334155;
+}
+html[data-theme="dark"] body {
+  background: #0f172a;
+  color: #e2e8f0;
+}
+html[data-theme="dark"] .site-header {
+  background: rgba(15, 23, 42, 0.94);
+  border-color: #334155;
+}
+html[data-theme="dark"] .site-nav {
+  border-color: #334155;
+  color: #e2e8f0;
+}
+html[data-theme="dark"] .site-nav a:not(.site-login),
+html[data-theme="dark"] .site-nav button:not(.theme-toggle) {
+  color: #e2e8f0;
+}
+html[data-theme="dark"] .site-nav [aria-current="page"]:not(.site-brand) {
+  color: #93c5fd;
+}
+html[data-theme="dark"] .site-nav .site-login {
+  color: #ffffff;
+}
+html[data-theme="dark"] .theme-toggle {
+  background: #1e293b;
+  border-color: #475569;
+  color: #f8fafc;
+}
+
+/* Surfaces & cards */
+html[data-theme="dark"] :is(
+  .show-tile, .surface, .feature, .paper-card, .stats > *,
+  .cal-grid > div, .agenda > div,
+  .bg-white, .bg-white\/40, .bg-white\/65, .bg-gray-50, .bg-stone-50, .bg-stone-100
+) {
+  background-color: #1e293b;
+  border-color: #334155;
+  color: #e2e8f0;
+}
+html[data-theme="dark"] footer.bg-\[\#F5F2EC\] {
+  background-color: #0b1120;
+  border-color: #1e293b;
+}
+html[data-theme="dark"] .bg-blue-50 { background-color: rgba(30, 58, 138, 0.45); border-color: #1d4ed8; }
+html[data-theme="dark"] .bg-emerald-50 { background-color: rgba(6, 78, 59, 0.45); border-color: #059669; }
+html[data-theme="dark"] .bg-amber-50 { background-color: rgba(120, 53, 15, 0.45); border-color: #d97706; }
+html[data-theme="dark"] .bg-red-50 { background-color: rgba(127, 29, 29, 0.45); border-color: #dc2626; }
+html[data-theme="dark"] main.bg-\[\#fbf9f5\] { background-color: var(--paper); }
+html[data-theme="dark"] .bg-gray-100 { background-color: #334155; }
+html[data-theme="dark"] .bg-gray-300 { background-color: #475569; }
+html[data-theme="dark"] .bg-stone-200 { background-color: #334155; }
+html[data-theme="dark"] .bg-stone-800 { background-color: #334155; border: 1px solid #475569; color: #f8fafc; }
+html[data-theme="dark"] :is(.hover\:bg-stone-100:hover, .hover\:bg-gray-50:hover) { background-color: #334155; }
+html[data-theme="dark"] :is([data-prev], [data-next]) {
+  background-color: #1e293b;
+  border-color: #475569;
+  color: #f1f5f9;
+}
+html[data-theme="dark"] :is([data-prev], [data-next]):not(:disabled):hover {
+  background-color: #334155;
+  border-color: #64748b;
+}
+html[data-theme="dark"] .text-red-900 { color: #fecaca; }
+
+/* Borders & dividers */
+html[data-theme="dark"] :is(
+  hr, .border, .border-gray-100, .border-gray-200, .border-gray-200\/60, .border-gray-200\/80,
+  .border-gray-300, .border-stone-300, .border-b, .border-t
+) {
+  border-color: #334155;
+}
+
+/* Text contrast */
+html[data-theme="dark"] :is(
+  h1, h2, h3, h4,
+  .tile-text, .tile-text h3, .stats strong,
+  .text-gray-900, .text-gray-800,
+  .text-stone-900, .text-stone-800,
+  .text-slate-900, .text-slate-800
+) {
+  color: #f1f5f9;
+}
+html[data-theme="dark"] :is(
+  .tile-meta, .stats > *,
+  .text-gray-700, .text-gray-600,
+  .text-stone-700, .text-stone-600,
+  .text-slate-700, .text-slate-600
+) {
+  color: #cbd5e1;
+}
+html[data-theme="dark"] :is(
+  .text-gray-500, .text-gray-400,
+  .text-stone-500, .text-stone-400
+) {
+  color: #b6c5d9;
+}
+html[data-theme="dark"] :is(
+  .back, .tile-link, .tile-text small,
+  .hub-links a, .hub-links button,
+  .text-blue-900, .text-blue-800, .text-blue-700, .text-blue-600
+) {
+  color: #93c5fd;
+}
+html[data-theme="dark"] :is(.text-emerald-700, .text-emerald-600) { color: #6ee7b7; }
+html[data-theme="dark"] :is(.text-amber-900, .text-amber-700) { color: #fcd34d; }
+html[data-theme="dark"] :is(.warning, .errorlist, .text-red-700, .text-red-600) { color: #fca5a5; }
+html[data-theme="dark"] .text-rose-500 { color: #fda4af; }
+html[data-theme="dark"] .hub-links a,
+html[data-theme="dark"] .hub-links button { background: rgba(30, 58, 138, 0.45); }
+html[data-theme="dark"] .hub-links a.action,
+html[data-theme="dark"] .action,
+html[data-theme="dark"] .hub .action,
+html[data-theme="dark"] .btn-blue {
+  background: #2563eb;
+  color: #ffffff;
+}
+html[data-theme="dark"] .plan button { background: rgba(159, 18, 57, 0.35); color: #fda4af; }
+html[data-theme="dark"] .empty { border-color: #475569; color: #cbd5e1; }
+html[data-theme="dark"] .slot { background: #1e3a5f; color: #bfdbfe; }
+html[data-theme="dark"] .slot.sale { background: #641e36; color: #fecdd3; }
+html[data-theme="dark"] .slot:is(.paid, .ticket) { background: #064e3b; color: #a7f3d0; }
+html[data-theme="dark"] .slot.wish { background: #4c1d75; color: #e9d5ff; }
+html[data-theme="dark"] .slot.support { background: #713512; color: #fed7aa; }
+html[data-theme="dark"] .slot.past { background: #334155; color: #cbd5e1; }
+
+/* Form controls */
+html[data-theme="dark"] main form label { color: #e2e8f0; }
+html[data-theme="dark"] :is(
+  .filters input, .filters textarea, .filters select,
+  .hub input:not([type=checkbox]), .hub textarea, .plan select,
+  main form input:not([type="checkbox"]), main form select, main form textarea,
+  #explore-search input, #loginModal input, form input[name="explore"]
+) {
+  background-color: #0f172a;
+  border-color: #475569;
+  color: #f1f5f9;
+}
+html[data-theme="dark"] ::placeholder { color: #b6c5d9; opacity: 1; }
+
+/* List cards and their interactive states */
+html[data-theme="dark"] .page-grid > :is(a, p, button) {
+  background-color: #172235;
+  border-color: #475569;
+  color: #e2e8f0;
+}
+html[data-theme="dark"] :is(.stub-tools button, .show-form [data-new]) {
+  background-color: #1e3a5f;
+  color: #bfdbfe;
+}
+html[data-theme="dark"] :is(
+  .page-grid > a, .page-grid > button, .stub-tools button,
+  .show-form [data-options] button, .hover\:bg-blue-100,
+  .hover\:bg-emerald-100, .hover\:bg-red-100
+):is(:hover, :focus-visible) {
+  background-color: #334155;
+  color: #f8fafc;
+}
+html[data-theme="dark"] .show-form [data-panel-body] {
+  background-color: #0f172a;
+  border-color: #475569;
+}
+html[data-theme="dark"] .show-form [data-picker] :is(button, a) {
+  color: #bfdbfe;
+  border-color: #475569;
+}
+html[data-theme="dark"] .show-form [data-new]:disabled {
+  background-color: #1e293b;
+  color: #cbd5e1;
+}
+html[data-theme="dark"] .show-form :is(small, [role=status]),
+html[data-theme="dark"] .show-form [data-options] button::after { color: #cbd5e1; }
+html[data-theme="dark"] .show-form [data-feedback]:not(:empty) { color: #6ee7b7; }
+
+/* Keep text legible over artwork and gradients, including long titles. */
+html[data-theme="dark"] .cover:has(> span) {
+  background-image: linear-gradient(135deg, #253c73, #161936);
+}
+html[data-theme="dark"] .show-tile:nth-child(3n+2) .cover:has(> span) {
+  background-image: linear-gradient(135deg, #793d55, #391b37);
+}
+html[data-theme="dark"] .show-tile:nth-child(3n) .cover:has(> span) {
+  background-image: linear-gradient(135deg, #226055, #172f34);
+}
+html[data-theme="dark"] .cover b { background: #101629; }
+html[data-theme="dark"] :is(.spot, .recap) :is(h2, h3, p) { color: #fff; }
+html[data-theme="dark"] .show-form [data-options] button:disabled,
+html[data-theme="dark"] :is([data-prev], [data-next], #generate):disabled {
+  opacity: 1;
+  background-color: #172235;
+  color: #a6b7ce;
+  border-color: #334155;
+  cursor: not-allowed;
+}
+html[data-theme="dark"] .page-grid > button:focus,
+html[data-theme="dark"] .hover\:bg-blue-50:hover { background-color: #334155; color: #f8fafc; }
+html[data-theme="dark"] .group:hover :is(.group-hover\:text-blue-700, .group-hover\:text-blue-600),
+html[data-theme="dark"] :is(.hover\:text-gray-600, .hover\:text-gray-900):hover { color: #bfdbfe; }
+html[data-theme="dark"] :focus-visible { outline: 2px solid #93c5fd; outline-offset: 3px; }
+html[data-theme="dark"] :is(input, textarea, select):focus-visible { border-color: #93c5fd; }
+html[data-theme="dark"] ::selection { background: #1e40af; color: #fff; }

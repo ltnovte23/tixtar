@@ -1,0 +1,10 @@
+<details class="mt-3"><summary>篩選地區、日期、類型與售票狀態</summary>
+<div class="filters">
+<input name="country" placeholder="國家／地區" aria-label="國家或地區"><input name="city" placeholder="城市" aria-label="城市">
+<select name="category" aria-label="類型"><option value="">全部類型</option>{% for k,v in types %}<option>{{ v }}</option>{% endfor %}</select>
+<select name="when" aria-label="日期區間"><option value="">全部日期</option><option value="today">今天</option><option value="week">本週</option><option value="month">本月</option></select>
+<label>從 <input type="date" name="start"></label><label>至 <input type="date" name="end"></label>
+<select name="price" aria-label="票價"><option value="">全部票價</option><option value="free">免費</option><option value="paid">付費</option></select>
+<select name="sale" aria-label="售票狀態"><option value="">全部狀態</option><option value="soon">即將開賣</option><option value="open">售票中</option><option value="sold">已完售</option><option value="postponed">延期</option><option value="cancelled">已取消</option></select>
+<button type="reset">重設篩選</button><button class="action">套用篩選</button>
+</div></details>

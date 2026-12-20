@@ -1,0 +1,42 @@
+{% extends "tixtar/base.html" %}
+{% load static %}
+{% block title %}
+新增活動群組｜Tixtar
+{% endblock %}
+{% block page_head %}
+<link rel="stylesheet" href="{% static 'tixtar/css/forms.css' %}">
+{% endblock %}
+{% block tixtar_content %}
+<!-- 返回列表連結 -->
+<!-- 表單卡片主體 -->
+<section class="paper-card rounded-3xl p-6 sm:p-10">
+  <h1 class="text-2xl font-black mb-6">新增 活動群組</h1>
+
+  <form method="post" class="space-y-4">
+    {% csrf_token %}
+    {% if request.POST.next or request.GET.next %}<input type="hidden" name="next" value="{{ request.POST.next|default:request.GET.next }}">{% endif %}
+
+    {% if form.non_field_errors %}
+      <div class="rounded-xl bg-red-50 p-4 text-sm text-red-600 border border-red-200">
+        {{ form.non_field_errors }}
+      </div>
+    {% endif %}
+
+    <p>
+      <label for="id_group_id">活動群組 ID ：</label>
+      {{ form.group_id }}
+      {{ form.group_id.errors }}
+    </p>
+
+    <p>
+      <label for="id_display_name">群組顯示名稱 ：</label>
+      {{ form.display_name }}
+      {{ form.display_name.errors }}
+    </p>
+
+    <button type="submit" class="w-full mt-6 rounded-xl bg-blue-600 py-3.5 font-bold text-white shadow-sm transition hover:bg-blue-700">
+      確認送出
+    </button>
+  </form>
+</section>
+{% endblock %}

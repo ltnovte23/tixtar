@@ -1,0 +1,1 @@
+{% if event_list.cover_key %}<img loading="lazy" class="w-full aspect-video object-cover rounded-2xl my-4" src="{% url 'tixtar:list-cover' event_list.pk %}" alt="{{ event_list.name }} 封面">{% endif %}

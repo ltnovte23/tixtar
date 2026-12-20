@@ -1,0 +1,19 @@
+<div data-picker="{% url 'tixtar:names' field.name %}">
+  {{ field.label_tag }}
+  {{ field }}
+  {% if not single %}<button type="button" data-more>＋ 再選一位{{ field.label }}</button>{% endif %}
+  {{ field.errors }}
+  <small data-feedback role="status" aria-live="polite"></small>
+  <div hidden id="picker-{{ field.name }}" data-panel-body>
+    <div role="status" aria-live="polite"></div>
+    <button type="button" data-new hidden disabled>＋ 新增{{ field.label }}</button>
+    <small data-notice hidden>按「＋」會立即共用名稱，即使活動設為私人，其他會員也能搜尋。</small>
+    <div data-options></div>
+    <button type="button" hidden data-retry>重新搜尋</button>
+    <a hidden href="{% url 'account_login' %}?next={{ request.path }}">重新登入</a>
+    <nav hidden aria-label="{{ field.label }}搜尋分頁">
+      <button type="button">上一頁</button> <button type="button">下一頁</button>
+    </nav>
+    <button type="button" data-close>關閉</button>
+  </div>
+</div>

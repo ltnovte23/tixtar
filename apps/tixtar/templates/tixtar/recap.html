@@ -1,0 +1,43 @@
+{% extends "tixtar/base.html" %}
+{% load static %}
+{% block width %}max-w-5xl{% endblock %}
+{% block title %}年度回顧｜Tixtar{% endblock %}
+{% block tixtar_content %}
+<div class="hub">
+<a class="back" href="{% url 'tixtar:list-list' %}">← 我的行程</a>
+{% for message in messages %}<p role="status">{{ message }}</p>{% endfor %}
+<form class="filters"><input name="year" type="number" value="{{ year }}" min="1900" max="9998" aria-label="年份"><button class="action">切換年份</button></form>
+<div class="recap" id="recap" data-year="{{ year }}">
+<small>TIXTAR　/　{{ year }} RECAP</small><h1>我的年度演出回顧</h1>
+<div class="stats"><div>參加紀錄<strong>{{ count }}</strong></div><div>藝人<strong>{{ artist_count }}</strong></div><div>城市<strong>{{ cities }}</strong></div><div>場館<strong>{{ venues }}</strong></div></div>
+<h2>最常見到的藝人　{{ top }}</h2><p>收藏了 {{ photo_count }} 張私人照片</p></div>
+<div class="hub-links"><button data-png>下載回顧圖片</button><button data-share>分享回顧</button><small role="status" id="share-status"></small></div>
+<p>參加統計採截至今日的參加紀錄，分享圖片不含照片、消費和私人心得。多人演出按同場陣容合併計算消費。</p>
+<section class="surface" id="tickets">
+  <h2>數位票根收藏卡</h2>
+  <p>{{ year }} 年的參加紀錄與標記「已參加」的演出，同場同日只收錄一張票根。</p>
+  {% include "tixtar/partials/poster_editor.html" %}
+  <form class="filters" id="stubs-search">
+    <input type="search" name="q" placeholder="搜尋演出、藝人或場地" aria-label="搜尋年度票根">
+    <button class="action">搜尋票根</button>
+  </form>
+  {% url 'tixtar:stubs' as stubs %}
+  {% with selected=year|stringformat:"s" %}
+  {% include "tixtar/partials/panel.html" with key="stubs" label="數位票根" endpoint=stubs|add:"?year="|add:selected %}
+  {% endwith %}
+</section>
+<section class="surface"><h2>年度花費 · NT$ {{ total }}</h2>
+<p>{{ month_no }} 月 NT$ {{ month }}　每筆平均 NT$ {{ avg }}（含預訂）</p>
+<form method="post">{% csrf_token %}<label>年度預算 NT$ <input type="number" name="budget" min="0" max="9999999999" value="{{ budget }}"></label>
+<button class="action">儲存</button>{% if budget %} 剩餘 NT$ {{ remaining }}{% endif %}</form>
+{% with y=year|stringformat:"s" %}
+{% url 'tixtar:expenses' as costs %}{% url 'tixtar:journal-page' as history %}
+{% include "tixtar/partials/panel.html" with key="expenses" label="藝人消費" endpoint=costs|add:"?year="|add:y %}
+</section>
+<section class="surface"><h2>參加紀錄與心得</h2>
+<form class="filters" id="journal-search"><input type="search" name="q" aria-label="搜尋紀錄" placeholder="活動或場地"><button class="action">搜尋</button></form>
+{% include "tixtar/partials/panel.html" with key="journal" label="參加紀錄" endpoint=history|add:"?year="|add:y %}
+{% endwith %}</section>
+</div>
+{% endblock %}
+{% block extra_js %}<script defer src="{% static 'tixtar/js/ticket_stub.js' %}"></script><script defer src="{% static 'tixtar/js/overview.js' %}"></script>{% endblock %}

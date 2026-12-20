@@ -1,0 +1,29 @@
+{% extends "core/base.html" %}
+{% block title %}驗證電子信箱｜Tixtar{% endblock %}
+{% block content %}
+<main class="min-h-screen bg-[#fbf9f5] px-5 py-16">
+  <div class="mx-auto max-w-md">
+  <p class="mb-4 font-bold text-blue-700">♫ Tixtar</p>
+  <section class="rounded-3xl border border-t-4 border-t-blue-600 bg-white p-7 shadow-sm">
+    <h1 class="text-2xl font-bold">驗證電子信箱</h1>
+    <p class="my-4 break-words text-stone-600">請在 10 分鐘內輸入寄到 <strong>{{ email }}</strong> 的六位數驗證碼。</p>
+    <form method="post" action="{% url 'account_email_verification_sent' %}">
+      {% csrf_token %}
+      {{ redirect_field }}
+      <div class="text-red-700" role="alert">{{ verify_form.errors }}</div>
+      <label for="otp">驗證碼</label>
+      <input id="otp" name="code" autocomplete="one-time-code" inputmode="numeric" required
+             pattern="[0-9]{6}" maxlength="6" class="my-3 w-full rounded-xl border p-3 text-center text-2xl tracking-widest">
+      <button class="w-full rounded-xl bg-blue-600 py-3 font-bold text-white">完成驗證</button>
+    </form>
+    <p class="mt-5 text-sm text-stone-600">沒有收到？請先查看垃圾郵件資料夾。</p>
+    {% if can_resend %}
+      <form method="post" action="{% url 'account_email_verification_sent' %}">
+        {% csrf_token %}
+        <button name="action" value="resend" class="mt-4 text-blue-700">重新寄送驗證碼</button>
+      </form>
+    {% endif %}
+  </section>
+  </div>
+</main>
+{% endblock %}

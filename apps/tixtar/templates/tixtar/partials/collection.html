@@ -1,0 +1,4 @@
+{% url 'tixtar:collection' as collection %}
+<section class="hub-section" id="{{ mode }}"><h2>{{ title }}</h2>
+{% include "tixtar/partials/panel.html" with key=mode label=title endpoint=collection|add:params %}
+</section>

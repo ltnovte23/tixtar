@@ -1,0 +1,12 @@
+<div class="show-grid page-grid">
+{% for item in page %}
+  <label class="list-option">
+    <input type="checkbox" value="{{ item.pk }}" data-list-id="{{ item.pk }}" data-link="{% url 'tixtar:list-detail' item.pk %}">
+    <span>
+    <strong>{{ item.name }}</strong>
+    <small class="block">{% if item.is_public %}公開{% else %}私人{% endif %} · {{ item.code }}</small>
+  </span></label>
+{% empty %}
+  <p class="empty">{% if keyword %}找不到符合的清單，請換個關鍵字。{% else %}你還沒有活動清單。可以先建立活動，稍後再加入清單。{% endif %}</p>
+{% endfor %}
+</div>

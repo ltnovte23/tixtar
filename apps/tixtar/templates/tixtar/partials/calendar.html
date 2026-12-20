@@ -1,0 +1,18 @@
+<h2>{{ start|date:"Y/m/d" }} – {{ end|date:"m/d" }}</h2>
+<div class="cal-scroll"><div class="{% if agenda %}agenda show-grid{% else %}cal-grid{% endif %}">
+{% if not agenda %}{% for d in "一二三四五六日" %}<strong>{{ d }}</strong>{% endfor %}{% endif %}
+{% for cell in cells %}
+{% if not agenda %}<div>{% if cell %}<b>{{ cell.0|date:"m/d" }}</b>{% endif %}{% endif %}
+{% for slot in cell.1 %}
+{% if agenda %}<div><b>{{ cell.0|date:"m/d" }}</b>{% endif %}
+<a class="slot {{ slot.kind }} {{ slot.state }}" href="{% if slot.kind == 'record' %}{% url 'tixtar:journal' slot.ref %}{% else %}{% url 'tixtar:detail' slot.ref %}{% endif %}">
+{% if slot.kind == 'sale' %}開賣{% elif slot.kind == 'record' %}紀錄{% else %}演出{% endif %} {{ slot.sorttime|date:"H:i" }} {{ slot.label }} {{ slot.place|default:"" }}</a>
+{% if personal %}
+<button type="button" class="underline text-sm py-2" data-remove-calendar="{% url 'tixtar:calendar-remove' slot.kind slot.ref %}" aria-label="從我的行事曆移除 {{ slot.label }}">移除</button>
+{% endif %}
+{% if agenda %}</div>{% endif %}
+{% endfor %}{% if not agenda %}</div>{% endif %}
+{% endfor %}
+</div></div>
+{% if not page %}<p>這段期間尚無行程。</p>{% endif %}
+<p>藍色演出 · 紅色開賣 · {% if personal %}綠色已購票 · 紫色想去 · {% endif %}橙色應援 · 灰色過去行程</p>

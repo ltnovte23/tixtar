@@ -1,0 +1,11 @@
+<div class="stats">
+<a href="#my-calendar">即將參加<strong>{{ upcoming_count }}</strong></a>
+<a href="{% url 'tixtar:recap' %}">已參加<strong>{{ seen_count }}</strong></a>
+<a href="#saved">收藏活動<strong data-count>{{ saved_count }}</strong></a>
+<a href="#following">追蹤中<strong>{{ following_count }}</strong></a>
+</div>
+{% if next_show %}<a class="spot" href="{% url 'tixtar:detail' next_show.pk %}">
+{% if next_show.poster_key %}<img alt="" src="{% url 'tixtar:poster' next_show.pk %}">{% endif %}
+<div><small>下一場演出 · {{ next_show.event_date|date:"m/d H:i" }}</small><h2>{{ next_show.title }}</h2>{{ next_show.venue }}<strong data-until="{{ next_show.event_date|date:'c' }}"></strong></div></a>{% endif %}
+<div class="hub-links"><a href="#wallet">我的票夾 ↓</a><a href="#my-calendar">我的行事曆 ↗</a><a href="{% url 'tixtar:recap' %}">消費與年度回顧 ↗</a>
+{% if latest_photo %}<a href="{% url 'core:files' %}"><img class="inline-block w-10 h-10 rounded-lg object-cover" src="{% url 'core:photo' latest_photo.pk %}" alt=""> 最近回憶</a>{% endif %}</div>

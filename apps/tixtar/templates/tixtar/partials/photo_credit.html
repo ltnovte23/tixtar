@@ -1,0 +1,6 @@
+{% if credit %}
+<small class="block mt-2 break-words">藝人照片 · {{ credit.author }} ·
+  <a class="underline" href="{{ credit.source }}" rel="noreferrer" target="_blank">{{ credit.publisher|default:"Wikimedia Commons" }}</a> ·
+  {% if credit.url %}<a class="underline" href="{{ credit.url }}" rel="noreferrer" target="_blank">{{ credit.license }}</a>{% else %}{{ credit.license }}{% endif %}
+</small>
+{% endif %}

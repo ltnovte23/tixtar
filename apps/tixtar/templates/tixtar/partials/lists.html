@@ -1,0 +1,29 @@
+<div class="show-grid page-grid">
+{% for event_list in page %}
+    <article class="paper-card group rounded-2xl p-5 transition hover:-translate-y-0.5 hover:border-blue-200 hover:shadow-md sm:p-6">
+    <a class="block" href="{% url 'tixtar:list-detail' event_list.id %}">
+      {% include "tixtar/partials/list_cover.html" %}
+      <div class="flex items-center justify-between gap-4">
+        <div class="min-w-0">
+          <h3 class="truncate text-xl font-black group-hover:text-blue-700">{{ event_list.name }}</h3>
+          {% if section == "lists" %}
+          <small>{% if event_list.is_public %}公開{% else %}私人{% endif %}</small>
+          <p class="mt-1 font-mono text-sm font-bold tracking-wider text-stone-500">代碼：{{ event_list.code }}</p>
+          <p class="mt-2 text-xs text-stone-400">
+            建立者：{{ event_list.owner.username }}
+          </p>
+          {% endif %}
+        </div>
+        <span class="shrink-0 text-xl text-stone-400 transition group-hover:translate-x-1 group-hover:text-blue-600">→</span>
+      </div>
+    </a>
+    {% if user.is_authenticated and event_list.owner_id == user.pk %}
+      <a class="back inline-block mt-4" href="{% url 'tixtar:list-edit' event_list.pk %}">編輯清單與公開設定</a>
+    {% endif %}
+    </article>
+  {% empty %}
+    <div class="rounded-2xl border border-dashed border-stone-300 bg-white/40 px-6 py-10 text-center">
+      <p class="font-bold text-stone-600">{% if keyword %}找不到符合「{{ keyword }}」的清單，請換個關鍵字。{% else %}{% if section == "public-lists" %}目前還沒有公開清單。{% else %}目前還沒有任何追星行程清單。{% endif %}{% endif %}</p>
+    </div>
+  {% endfor %}
+</div>

@@ -1,0 +1,8 @@
+<div class="show-grid">{% for person in page %}
+<a href="{% url 'tixtar:profile' person.pk %}" class="surface artist-row">
+  {% include "tixtar/partials/artist_avatar.html" %}
+  <div><small>{{ person.get_kind_display }}</small><h3>{{ person.name }}</h3>
+    {% if person.aliases %}<p>{{ person.aliases }}</p>{% endif %}
+  </div>
+</a>
+{% empty %}<p class="empty">{% if keyword %}找不到相符名稱。{% else %}還沒有資料。{% endif %}</p>{% endfor %}</div>

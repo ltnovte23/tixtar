@@ -1,0 +1,54 @@
+{% extends "core/base.html" %}
+{% load static %}
+{% block title %}私人檔案｜Tixtar{% endblock %}
+{% block content %}
+<main class="mx-auto max-w-3xl px-5 py-12 text-stone-800">
+  <h1 class="text-3xl font-bold">我的私人檔案</h1>
+  <p class="mt-2 text-stone-600">只有你登入後可以查看這裡的圖片和參加紀錄。</p>
+  <section class="mt-8 rounded-3xl border bg-stone-50 p-6">
+    <h2 class="text-xl font-bold">我的演出照片</h2>
+    {% if record %}
+      <p class="my-3 font-bold">{{ record.event_title }} · {{ record.date|date:"Y/m/d" }}</p>
+      <a href="{% url 'core:files' %}" class="text-blue-700">查看全部私人圖片</a>
+    {% endif %}
+    <form method="post" enctype="multipart/form-data" class="mt-4">
+      {% csrf_token %}
+      <select name="kind" class="block border p-3 rounded-xl mb-3" aria-label="照片分類"><option value="">照片分類</option><option value="stage">演出</option><option value="ticket">票根</option><option value="view">座位視角</option><option value="merch">周邊</option></select>
+      <label for="image">JPG、PNG 或 WebP，最多 5 MB。{% if record %}將自動連結這筆參加紀錄。{% else %}上傳後可選擇演出，舊照片會保留。{% endif %}</label>
+      <input id="image" class="my-4 block w-full" type="file" name="image" accept="image/jpeg,image/png,image/webp" required>
+      {% if error %}<p role="alert" class="mb-3 text-red-700">{{ error }}</p>{% endif %}
+      <button class="rounded-xl bg-blue-600 px-5 py-3 text-white">{% if record %}儲存到這筆紀錄{% else %}上傳並選擇場次{% endif %}</button>
+    </form>
+    {% if not record %}
+    <section class="hub-section"><h2>依年份、藝人與演出整理</h2>
+    <form class="filters" id="albums-search"><input name="q" placeholder="尋找相簿" aria-label="搜尋相簿"><button class="action">搜尋相簿</button></form>
+    {% url 'tixtar:albums' as albums %}
+    {% include "tixtar/partials/panel.html" with key="albums" label="相簿" endpoint=albums %}
+    </section>{% endif %}
+    <form class="filters" id="photos-search">
+      <input name="album" type="hidden"><input name="performer" type="hidden">
+      <input name="q" aria-label="藝人或演出" placeholder="藝人或演出"><input type="number" min="1900" max="9998" name="year" aria-label="演出年份" placeholder="年份">
+      <select name="kind" aria-label="類別"><option value="">全部照片</option><option value="stage">演出</option><option value="ticket">票根</option><option value="view">座位視角</option><option value="merch">周邊</option></select>
+      <button type="reset">顯示全部照片</button><button class="action">篩選回憶</button></form>
+    {% url 'tixtar:photos-page'  as photos %}
+    {% if record %}
+      {% include "tixtar/partials/panel.html" with key="photos" label="本場照片" endpoint=photos|add:"?record="|add:request.GET.record %}
+    {% else %}
+      {% include "tixtar/partials/panel.html" with key="photos" label="私人圖片" endpoint=photos %}
+    {% endif %}
+  </section>
+  <section class="mt-6 rounded-3xl border p-6">
+    <h2 class="text-xl font-bold">匯出參加紀錄</h2>
+    <p class="my-3">CSV 包含你名下各清單的活動、日期、地點、座位及消費明細，請妥善保存。</p>
+    <p role="status" id="progress" data-url="{% url 'core:export-status' %}" data-state="{{ member.export_status }}">
+      {% if member.export_status == "pending" %}正在製作 CSV…{% elif member.export_status == "failed" %}匯出失敗，請稍後重試。{% endif %}
+    </p>
+    <form method="post" action="{% url 'core:export' %}" class="mt-4 flex flex-wrap gap-4 items-center">
+      {% csrf_token %}
+      <button id="generate" class="rounded-xl bg-stone-800 px-5 py-3 text-white disabled:opacity-50">產生 CSV</button>
+      <a id="download" class="text-blue-700 underline" href="{% url 'core:download' %}" {% if member.export_status != 'ready' %}hidden{% endif %}>下載 CSV</a>
+    </form>
+  </section>
+</main>
+{% endblock %}
+{% block extra_js %}<script defer src="{% static 'tixtar/js/overview.js' %}"></script><script defer src="{% static 'core/js/files.js' %}"></script>{% endblock %}

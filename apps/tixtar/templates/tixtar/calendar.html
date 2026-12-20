@@ -1,0 +1,17 @@
+{% extends "tixtar/base.html" %}
+{% load static %}
+{% block width %}max-w-5xl{% endblock %}
+{% block title %}我的行事曆｜Tixtar{% endblock %}
+{% block tixtar_content %}
+<div class="hub">
+{% if user.is_authenticated %}<a class="back" href="{% url 'tixtar:list-list' %}">← 我的行程</a>{% endif %}
+<h1>我的行事曆</h1>
+<p>只顯示你主動設定的行程與參加紀錄。時間以台北時間為準。</p>
+<a class="back" href="{% url 'tixtar:explore' %}#public-calendar">探索公開活動 ↗</a>
+{% include "tixtar/partials/calendar_widget.html" %}
+<form class="surface" method="post">{% csrf_token %}
+<label><input type="checkbox" name="weekly" {% if pref.weekly %}checked{% endif %}> 每週一寄送我的未來七天演出摘要</label>
+<button class="action">儲存訂閱</button></form>
+</div>
+{% endblock %}
+{% block extra_js %}<script defer src="{% static 'tixtar/js/overview.js' %}"></script>{% endblock %}

@@ -1,0 +1,24 @@
+body {
+    background-color: #FBF9F5;
+    color: #2D3748;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+}
+.btn-blue {
+    background-color: #2563EB;
+    color: #FFFFFF;
+    transition: background-color 0.2s ease, transform 0.1s ease;
+}
+.btn-blue:hover {
+    background-color: #1D4ED8;
+}
+.btn-blue:active {
+    transform: scale(0.98);
+}
+/* 隱藏原生捲軸但保持滾動 */
+.no-scrollbar::-webkit-scrollbar {
+    display: none;
+}
+.no-scrollbar {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+}

@@ -1,0 +1,9 @@
+{% extends "account/email/base_email.html" %}
+{% block content %}
+<p>請回到 Tixtar 輸入下方驗證碼，完成信箱驗證。</p>
+<div style="background:#eff6ff;border:1px dashed #93b4f9;border-radius:12px;padding:18px 4px;text-align:center">
+  <div style="color:#475569;font-size:14px">一次性驗證碼</div>
+  <strong style="color:#1d4ed8;font:700 32px/1.6 monospace;letter-spacing:5px">{{ code }}</strong>
+</div>
+<p style="margin-bottom:0;font-size:14px">驗證碼在 <strong>10 分鐘</strong>內有效，僅能使用一次。請勿轉傳給任何人。</p>
+{% endblock %}

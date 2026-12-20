@@ -1,0 +1,3 @@
+<div class="show-grid page-grid">
+{% for row in page %}<p>{{ row.act|default:"未指定藝人" }} · NT$ {{ row.amount }} {% if spent %}（{% widthratio row.amount spent 100 %}%）<progress class="w-full" value="{{ row.amount }}" max="{{ spent }}"></progress>{% endif %}</p>{% empty %}<p>這一年尚無消費紀錄。</p>{% endfor %}
+</div>

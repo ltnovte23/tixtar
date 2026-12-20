@@ -1,0 +1,15 @@
+<div class="show-grid page-grid">
+{% for item in page %}
+  <button form="assign-photo" type="submit" name="target" class="block w-full text-left border rounded-xl p-4 hover:bg-blue-50 focus:bg-blue-50"
+          value="{% if period == 'records' %}record{% else %}event{% endif %}:{{ item.pk }}">
+    <span class="float-right text-blue-700">選用</span>
+    {% if period == "records" %}
+      <strong>{{ item.event_title }}</strong><br>{{ item.date|date:"Y/m/d" }} · {{ item.venue|default:"地點待定" }} {{ item.seat_info|default:"" }}
+    {% else %}
+      <strong>{{ item.title }}</strong> {{ item.artist }}<br>{{ item.event_date|date:"Y/m/d H:i"|default:"日期待定" }} · {{ item.city }} {{ item.venue }}
+    {% endif %}
+  </button>
+{% empty %}
+  <p>{% if keyword %}找不到符合的場次，請試試其他名稱。{% else %}此分類尚無場次，可切換分類或稍後再指定。{% endif %}</p>
+{% endfor %}
+</div>

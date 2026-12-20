@@ -1,0 +1,30 @@
+{% load static %}
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Tixtar{% endblock %}</title>
+  <meta name="description" content="{% block meta_description %}Tixtar 現場演出與演唱會行程管理工具，掌握售票時間、建立行程清單、紀錄參戰回憶與花費。{% endblock %}">
+  <meta property="og:site_name" content="Tixtar">
+  <meta property="og:type" content="{% block og_type %}website{% endblock %}">
+  <meta property="og:title" content="{% block og_title %}Tixtar 演唱會與活動行事曆{% endblock %}">
+  <meta property="og:description" content="{% block og_description %}追蹤演出行程、售票倒數、數位票根與年度回顧。{% endblock %}">
+  <meta name="twitter:card" content="summary_large_image">
+  {% block extra_meta %}{% endblock %}
+  <script>try{if(localStorage.getItem("tixtar-theme")==="dark")document.documentElement.dataset.theme="dark"}catch{}</script>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="{% static 'core/css/base.css' %}">
+  <link rel="stylesheet" href="{% static 'core/css/navbar.css' %}">
+  <link rel="stylesheet" href="{% static 'tixtar/css/hub.css' %}">
+  {% block extra_head %}{% endblock %}
+</head>
+<body class="{% block body_class %}min-h-screen{% endblock %}">
+  {% block navbar %}{% include "core/includes/navbar.html" %}{% endblock %}
+  {% block content %}{% endblock %}
+  <script defer src="{% static 'core/js/theme.js' %}"></script>
+  {% if user.is_authenticated %}<div hidden id="member-token">{% csrf_token %}</div>
+  <script defer src="{% static 'tixtar/js/hub.js' %}"></script>{% endif %}
+  {% block extra_js %}{% endblock %}
+</body>
+</html>

@@ -1,0 +1,104 @@
+{% extends "tixtar/base.html" %}
+{% load static %}
+{% block title %}
+追星行程清單｜Tixtar
+{% endblock %}
+{% block width %}
+max-w-6xl
+{% endblock %}
+{% block tixtar_content %}
+{% if messages %}
+<div class="mb-4 space-y-2">{% for message in messages %}<p role="status" class="rounded-xl border border-blue-200 bg-blue-50 px-4 py-2 text-sm font-medium text-blue-900">{{ message }}</p>{% endfor %}</div>
+{% endif %}
+<!-- 頂端標題與會員狀態區塊 -->
+<header class="flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
+  <div>
+    <p class="text-sm font-bold tracking-[.16em] text-blue-600">TIXTAR</p>
+    <h1 class="mt-3 text-3xl font-black tracking-tight sm:text-5xl">我的追星行程清單</h1>
+    <p class="mt-3 text-stone-500">管理你的參加紀錄、活動與應援資訊。</p>
+  </div>
+
+  <span>嗨，{{ user.username }}</span>
+</header>
+
+<!-- 主頁功能快捷按鈕列 -->
+<nav aria-label="行程快捷操作" class="mt-8 grid grid-cols-2 md:grid-cols-3 gap-3 text-center">
+  <a href="{% url 'tixtar:explore' %}" data-explore-url class="rounded-2xl bg-stone-800 px-2 py-3 text-sm font-bold text-white">探索活動 →</a>
+  <a href="{% url 'tixtar:event-create' %}?next={% url 'tixtar:list-list' %}" class="inline-flex items-center justify-center rounded-2xl border border-stone-300 bg-white/65 px-2 py-3 text-sm font-bold text-stone-700 shadow-sm transition hover:bg-stone-100">
+    ＋ 新增演出活動
+  </a>
+  <a href="{% url 'tixtar:global-record-create' %}" class="inline-flex items-center justify-center rounded-2xl border border-emerald-300 bg-emerald-50 px-2 py-3 text-sm font-bold text-emerald-700 shadow-sm transition hover:bg-emerald-100">
+    ＋ 新增參加紀錄
+  </a>
+  <a href="{% url 'tixtar:list-create' %}" class="inline-flex items-center justify-center rounded-2xl bg-blue-600 px-2 py-3 text-sm font-bold text-white shadow-sm transition hover:bg-blue-700">
+    ＋ 建立新活動清單
+  </a>
+  <a href="{% url 'tixtar:group-create' %}?next={% url 'tixtar:list-list' %}" class="inline-flex items-center justify-center rounded-2xl border border-stone-300 bg-white/65 px-2 py-3 text-sm font-bold text-stone-700 shadow-sm transition hover:bg-stone-100">
+    ＋ 新增活動群組
+  </a>
+  <a href="{% url 'core:files' %}" class="paper-card rounded-2xl px-2 py-3 text-sm font-bold text-blue-700">私人圖片與CSV匯出</a>
+</nav>
+
+{% include "tixtar/partials/stats.html" %}
+<section id="wallet" class="hub hub-section scroll-mt-24">
+  <div class="stub-head">
+    <h2>我的票夾</h2>
+    {% if attendance_list %}<a class="back" href="{% url 'tixtar:list-detail' attendance_list %}">我的參加紀錄 ↗</a>{% endif %}
+  </div>
+  <p>加入清單不會產生票根。移除票根不會刪除參加紀錄，可在「已移除」還原。</p>
+  <small>個人紀念票根僅自己可見，不能作為入場憑證。</small>
+  <p role="status" id="wallet-feedback"></p>
+  {% include "tixtar/partials/poster_editor.html" %}
+  <form id="wallet-search" class="filters">
+    <input type="hidden" name="id" value="">
+    <select name="mode" aria-label="票根分類">
+      <option value="all">全部</option>
+      <option value="upcoming">即將參加</option>
+      <option value="attended">已參加</option>
+      <option value="removed">已移除</option>
+    </select>
+    <input type="search" name="q" placeholder="搜尋活動、藝人或場地" aria-label="搜尋票根">
+    <button class="action">搜尋票根</button>
+  </form>
+  {% url 'tixtar:wallet' as wallet_url %}
+  {% include "tixtar/partials/panel.html" with key="wallet" label="票根" endpoint=wallet_url %}
+</section>
+<section id="my-calendar" class="hub hub-section scroll-mt-24">
+  <div class="hub-links"><h2>我的行事曆</h2>
+    <a href="{% url 'tixtar:personal-calendar' %}">完整月曆與訂閱 ↗</a>
+  </div>
+  <p>僅自己可見 · 只顯示已設定參加狀態或新增參加紀錄的活動。發布、收藏或加入清單不會加入行程。</p>
+  {% include "tixtar/partials/calendar_widget.html" with personal=True %}
+</section>
+<form id="list-search" method="get" action="{% url 'tixtar:list-list' %}" class="paper-card mt-6 flex gap-3 rounded-2xl p-3">
+  <label for="q" class="sr-only">搜尋清單</label>
+  <input id="q" name="q" type="search" value="{{ request.GET.q }}" placeholder="輸入清單名稱進行搜尋..."
+         class="min-w-0 flex-1 bg-transparent px-3 py-2 outline-none placeholder:text-stone-400">
+  <button type="submit" class="rounded-xl bg-stone-800 px-5 py-2 font-bold text-white hover:bg-stone-700">搜尋</button>
+</form>
+
+<!-- 區塊一：清單總覽（標題右側加上創立清單按鈕） -->
+<section class="mt-10 space-y-4">
+  <div class="flex items-center justify-between px-2">
+    <h2 class="text-xl font-black text-stone-800">清單總覽：</h2>
+    <a href="{% url 'tixtar:list-create' %}" class="text-xs font-bold text-blue-600 bg-blue-50 px-3 py-1.5 rounded-xl hover:bg-blue-100 transition">
+      ＋ 創立清單
+    </a>
+  </div>
+
+  {% url 'tixtar:lists-page' as endpoint %}
+  {% include "tixtar/partials/panel.html" with key="lists" label="行程清單" %}
+</section>
+
+<section id="mine" class="mt-12 space-y-4 scroll-mt-24">
+  <h2 class="text-xl font-black">我建立的活動</h2>
+  {% url 'tixtar:mine-page' as endpoint %}
+  {% include "tixtar/partials/panel.html" with key="mine" label="我的活動" %}
+</section>
+{% include "tixtar/partials/sections.html" %}
+{% endblock %}
+
+{% block extra_js %}
+<script src="{% static 'tixtar/js/ticket_stub.js' %}" defer></script>
+<script src="{% static 'tixtar/js/overview.js' %}" defer></script>
+{% endblock %}

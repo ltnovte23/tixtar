@@ -1,0 +1,15 @@
+{% extends "tixtar/base.html" %}
+{% load static %}
+{% block title %}{{ event_list.name }}｜Tixtar{% endblock %}
+{% block width %}max-w-5xl{% endblock %}
+{% block tixtar_content %}
+<a class="back" href="{% url 'tixtar:explore' %}#public-lists">← 公開清單</a>
+{% include "tixtar/partials/list_cover.html" %}
+<h1 class="text-3xl font-black my-6">{{ event_list.name }}</h1>
+<form class="filters" id="list-shows-search"><input type="search" name="q" placeholder="搜尋清單內的活動" aria-label="搜尋清單內的活動"><button class="action">搜尋</button></form>
+{% url 'tixtar:list-shows' as shows %}
+{% with lid=event_list.pk|stringformat:"s" %}
+{% include "tixtar/partials/panel.html" with key="list-shows" label="公開活動" endpoint=shows|add:"?id="|add:lid %}
+{% endwith %}
+{% endblock %}
+{% block extra_js %}<script defer src="{% static 'tixtar/js/overview.js' %}"></script>{% endblock %}

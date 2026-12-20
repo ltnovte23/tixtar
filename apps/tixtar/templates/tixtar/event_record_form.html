@@ -1,0 +1,68 @@
+{% extends "tixtar/base.html" %}
+{% load static %}
+{% block title %}
+新增參加紀錄｜Tixtar
+{% endblock %}
+{% block width %}max-w-3xl{% endblock %}
+{% block page_head %}
+<link rel="stylesheet" href="{% static 'tixtar/css/event_list_form.css' %}">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css">
+<link rel="stylesheet" href="{% static 'tixtar/css/forms.css' %}">
+{% endblock %}
+{% block tixtar_content %}
+<section class="paper-card rounded-3xl p-6 sm:p-10">
+  <h1 class="text-2xl font-black mb-6">新增參加紀錄</h1>
+
+  {% include "tixtar/partials/record_picker.html" %}
+  <form method="post" id="record-form" enctype="multipart/form-data" class="space-y-4">
+    {% csrf_token %}
+
+    {% if form.non_field_errors %}
+      <div class="rounded-xl bg-red-50 p-4 text-sm text-red-600 border border-red-200">
+        {{ form.non_field_errors }}
+      </div>
+    {% endif %}
+
+    <p>{{ form.date.label_tag }}{{ form.date }}{{ form.date.errors }}</p>
+    <p>{{ form.venue.label_tag }}{{ form.venue }}{{ form.venue.errors }}</p>
+    <p>{{ form.seat_info.label_tag }}{{ form.seat_info }}{{ form.seat_info.errors }}</p>
+
+    <!-- 已取票勾選框 (強制不帶冒號) -->
+    <p>
+      <label for="id_is_ticket_collected">已取票</label>
+      {{ form.is_ticket_collected }}
+      {{ form.is_ticket_collected.errors }}
+    </p>
+
+    <div>
+      <div class="flex justify-between gap-2">
+        {{ form.photo.label_tag }}
+        <a class="text-sm font-bold text-blue-700" href="{% url 'core:files' %}">我的私人圖片</a>
+      </div>
+      {{ form.photo }}{{ form.photo.errors }}
+      <small>選填，最多 5 MB。儲存後會自動連結這筆紀錄，只有你可查看。</small>
+    </div>
+    <details class="surface"><summary>私人心得與消費（選填，NT$）</summary>
+    <div class="filters"><div>{{ form.rating.label_tag }}{{ form.rating }}</div>
+<div>{{ form.companions.label_tag }}{{ form.companions }}</div>
+<div>{{ form.notes.label_tag }}{{ form.notes }}</div>
+<div>{{ form.playlist.label_tag }}{{ form.playlist }}</div>
+<div>{{ form.ticket_cost.label_tag }}{{ form.ticket_cost }}</div>
+<div>{{ form.transport.label_tag }}{{ form.transport }}</div>
+<div>{{ form.hotel.label_tag }}{{ form.hotel }}</div>
+<div>{{ form.food.label_tag }}{{ form.food }}</div>
+<div>{{ form.merch.label_tag }}{{ form.merch }}</div></div></details>
+    {{ form.errors }}
+    <button type="submit" class="w-full mt-6 rounded-xl bg-blue-600 py-3.5 font-bold text-white shadow-sm transition hover:bg-blue-700">
+      確認送出並建立紀錄
+    </button>
+  </form>
+</section>
+{% endblock %}
+{% block extra_js %}
+<script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
+<script src="https://cdn.jsdelivr.net/npm/flatpickr/dist/l10n/zh.js"></script>
+<script src="{% static 'tixtar/js/overview.js' %}" defer></script>
+<script src="{% static 'tixtar/js/datetime_picker.js' %}"></script>
+<script src="{% static 'tixtar/js/event_record_form.js' %}"></script>
+{% endblock %}

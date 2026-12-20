@@ -1,0 +1,3 @@
+<div class="show-grid page-grid">
+{% for row in page %}<a class="block border-b py-3" href="{% url 'tixtar:journal' row.pk %}">{{ row.date|date:"m/d" }}　{{ row.event_title }}　{{ row.get_rating_display|default:"" }} · {{ row.seat_info|default:"" }} {% if row.is_ticket_collected %}已取票{% else %}未取票{% endif %} · NT$ {{ row.total }} ↗</a>{% empty %}<p>{% if keyword %}找不到相關紀錄。{% else %}尚無參加紀錄。{% endif %}</p>{% endfor %}
+</div>

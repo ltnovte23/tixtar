@@ -1,0 +1,26 @@
+{% extends "tixtar/base.html" %}
+{% load static %}
+{% block width %}max-w-5xl{% endblock %}
+{% block title %}我的回憶｜Tixtar{% endblock %}
+{% block page_head %}<link rel="stylesheet" href="{% static 'tixtar/css/event_list_form.css' %}">{% endblock %}
+{% block tixtar_content %}
+<div class="hub">
+<a class="back" href="{% url 'tixtar:list-list' %}">← 我的行程</a>
+{% for message in messages %}<p role="status">{{ message }}</p>{% endfor %}
+<h1>{{ record.event_title }}</h1><p>{{ record.date }}　{{ record.venue|default:"" }}</p>
+<a class="action" href="{% url 'core:files' %}?record={{ record.pk }}">票根、視角與照片</a>
+<section class="surface"><h2>編輯參加紀錄</h2>
+{% include "tixtar/partials/record_picker.html" %}
+<form method="post" id="record-form">{% csrf_token %}<h2>私人回憶 · NT$ {{ record.total }}</h2>
+<div class="filters">{{ form.non_field_errors }}{% for field in form.visible_fields %}<div>{{ field.label_tag }}{{ field }}{{ field.errors }}</div>{% endfor %}</div><button class="action">儲存參加紀錄與花費</button></form></section>
+<details class="surface">
+  <summary class="warning">刪除參加紀錄</summary>
+  <form method="post">{% csrf_token %}
+    <p>刪除後無法復原；已關聯的照片會保留在回憶相簿中。</p>
+    <button type="submit" name="action" value="delete" class="action bg-red-600">確認刪除紀錄</button>
+  </form>
+</details>
+<a class="back" href="{% url 'tixtar:recap' %}?year={{ record.date.year }}">查看年度回顧</a>
+</div>
+{% endblock %}
+{% block extra_js %}<script defer src="{% static 'tixtar/js/event_record_form.js' %}"></script><script defer src="{% static 'tixtar/js/overview.js' %}"></script>{% endblock %}

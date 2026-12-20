@@ -1,0 +1,24 @@
+# Python-generated files
+__pycache__/
+*.py[oc]
+build/
+dist/
+wheels/
+*.egg-info
+
+# Virtual environments
+.venv
+.env
+.env.docker
+/media/
+/private/
+db.sqlite3
+/backups/*.sqlite3
+/backups/*.dump
+/backups/
+/deploy/.env.vps
+/deploy/.env.vps.*
+!/deploy/.env.vps.example
+/staticfiles/
+celerybeat-schedule*
+celerybeat.pid

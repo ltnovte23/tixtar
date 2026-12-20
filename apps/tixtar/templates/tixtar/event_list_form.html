@@ -1,0 +1,51 @@
+{% extends "tixtar/base.html" %}
+{% load static %}
+{% block title %}{% if object %}編輯{% else %}建立新{% endif %}活動清單｜Tixtar{% endblock %}
+{% block width %}max-w-4xl{% endblock %}
+{% block page_head %}
+<link rel="stylesheet" href="{% static 'tixtar/css/forms.css' %}">
+<link rel="stylesheet" href="{% static 'tixtar/css/event_list_form.css' %}">
+{% endblock %}
+{% block tixtar_content %}
+<a class="back" href="{% url 'tixtar:list-list' %}">← 我的行程</a>
+<h1 class="text-2xl font-black my-6">{% if object %}編輯活動清單{% else %}建立新活動清單{% endif %}</h1>
+<form method="post" enctype="multipart/form-data" id="list-editor" class="paper-card rounded-3xl p-6">
+  {% csrf_token %}
+  {{ form.non_field_errors }}
+  <div class="grid sm:grid-cols-2 gap-4">
+    <p>{{ form.name.label_tag }}{{ form.name }}{{ form.name.errors }}</p>
+    <p>{{ form.code.label_tag }}{{ form.code }}{{ form.code.errors }}</p>
+  </div>
+  <p>{{ form.cover.label_tag }}{{ form.cover }}{{ form.cover.errors }}
+    <small>支援 JPG、PNG、WebP，最大 5 MB。建議使用橫式圖片。</small>
+  </p>
+  <img id="cover-preview" class="list-cover" alt="清單封面預覽" {% if object.cover_key %}src="{% url 'tixtar:list-cover' object.pk %}"{% else %}hidden{% endif %}>
+  {% if object.cover_key %}<p>{{ form.remove_cover }}{{ form.remove_cover.label_tag }}</p>{% endif %}
+  <p>{{ form.is_public }}{{ form.is_public.label_tag }}</p>
+  <small>勾選後，所有人可在探索頁查看清單名稱、封面與公開活動。私人活動、清單代碼和參加紀錄僅自己可見。</small>
+  <h2 class="font-bold mt-6">已選活動 <span id="picked-count" role="status"></span></h2>
+  {{ form.events.errors }}
+  <div id="picked" class="hub-links">
+    {% for item in selected %}<button type="button" data-picked="{{ item.pk }}">{{ item.title }} · {{ item.event_date|date:"Y/m/d"|default:"日期待定" }} ×<input type="hidden" name="events" value="{{ item.pk }}"></button>{% endfor %}
+  </div>
+</form>
+<section class="hub hub-section">
+  <div class="stub-head"><h2>選擇演出活動</h2>
+    <a class="back" data-add-show target="_blank" rel="noopener" href="{% url 'tixtar:event-create' %}">＋ 新增演出活動 ↗</a>
+  </div>
+  <form id="list-options-search" class="flex gap-2 my-4">
+    <input type="search" name="q" aria-label="搜尋演出活動" placeholder="搜尋演唱會、藝人、主辦方、城市或場地">
+    <button class="action shrink-0">搜尋</button>
+  </form>
+  {% url 'tixtar:list-options' as options %}
+  {% include "tixtar/partials/panel.html" with key="list-options" endpoint=options label="可選活動" %}
+</section>
+<button type="submit" form="list-editor" class="action w-full my-6">{% if object %}儲存清單{% else %}確認建立清單{% endif %}</button>
+{% if object and not object.is_public %}
+<button type="submit" form="list-editor" name="publish" value="1" class="action w-full">儲存並公開清單</button>
+{% endif %}
+{% endblock %}
+{% block extra_js %}
+<script defer src="{% static 'tixtar/js/event_list_form.js' %}"></script>
+<script defer src="{% static 'tixtar/js/overview.js' %}"></script>
+{% endblock %}

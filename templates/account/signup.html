@@ -1,0 +1,41 @@
+{% extends "core/base.html" %}
+{% load static %}
+{% block title %}
+註冊｜Tixtar
+{% endblock %}
+{% block extra_head %}
+<link rel="stylesheet" href="{% static 'core/css/signup.css' %}">
+{% endblock %}
+{% block body_class %}
+min-h-screen
+{% endblock %}
+{% block content %}
+<main class="mx-auto max-w-md w-full px-6 py-12">
+
+  <section class="paper-card rounded-3xl p-8 sm:p-10">
+    <h1 class="text-2xl font-black mb-2 text-center">註冊 Tixtar 帳號</h1>
+    <p class="mb-6 text-sm text-stone-600">請填寫可收信的電子信箱，下一步需輸入六位數驗證碼。</p>
+
+    <form method="post" action="{% url 'account_signup' %}" class="space-y-4">
+      {% csrf_token %}
+
+      {% if form.non_field_errors %}
+        <div class="rounded-xl bg-red-50 p-4 text-sm text-red-600 border border-red-200">
+          {{ form.non_field_errors }}
+        </div>
+      {% endif %}
+
+      {{ form.as_p }}
+
+      <button type="submit" class="w-full mt-6 rounded-xl bg-blue-600 py-3.5 font-bold text-white shadow-sm transition hover:bg-blue-700">
+        註冊並取得驗證碼
+      </button>
+    </form>
+
+    <p class="mt-6 text-center text-xs text-stone-500">
+      已經有帳號了？ 
+      <a href="{% url 'account_login' %}" class="font-bold text-blue-600 hover:underline">立即登入</a>
+    </p>
+  </section>
+</main>
+{% endblock %}

@@ -1,0 +1,7 @@
+<div class="show-grid">
+{% for album in page %}
+<button type="button" class="surface text-left" data-album="{{ album.performance }}" data-artist="{{ album.performer }}" data-year="{{ album.season }}">
+<small>{{ album.season }} · {{ album.performer|default:"藝人待定" }}</small>
+<h3>{{ album.performance|default:"未指定場次" }}</h3>{{ album.size }} 張照片 ↗</button>
+{% empty %}<p class="empty">{% if keyword %}找不到相符相簿。{% else %}上傳照片後會自動整理相簿。{% endif %}</p>{% endfor %}
+</div>
