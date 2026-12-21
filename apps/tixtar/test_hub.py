@@ -50,6 +50,47 @@ class HubTest(TestCase):
         self.event.state = "cancelled"
         self.assertEqual(self.event.sale, "cancelled")
 
+    @override_settings(R2_ENABLED=True)
+    def test_public_poster_cache_never_uses_personal_or_unpublished_covers(self):
+        endpoint = "/tixtar/api/public-events/"
+        poster = self.path + "poster/"
+        self.event.poster_key = "images/public.jpg"
+        self.event.poster_on_r2 = True
+        self.event.ticket_art_key = "images/ticket.jpg"
+        self.event.ticket_art_on_r2 = True
+        self.event.save()
+        Plan.objects.create(owner=self.user, event=self.event, poster_key="images/personal.jpg", poster_on_r2=True)
+
+        with patch("apps.tixtar.views.storages") as storage:
+            sign = storage.__getitem__.return_value.url
+            sign.side_effect = lambda key, **kwargs: f"https://images.example/{key}?signed=1"
+            own = self.client.get(endpoint).json()["html"]
+            self.assertIn(f'src="{poster}"', own)
+            self.assertNotIn("images.example", own)
+            personal = self.client.get(poster)
+            self.assertRedirects(personal, "https://images.example/images/personal.jpg?signed=1", fetch_redirect_response=False)
+            self.assertIn("no-store", personal["Cache-Control"])
+            sign.reset_mock()
+
+            self.client.logout()
+            first = self.client.get(endpoint)
+            self.assertIn("no-store", first["Cache-Control"])
+            html = first.json()["html"]
+            self.assertIn("https://images.example/images/public.jpg?signed=1", html)
+            self.assertIn(f'data-poster-fallback="{poster}?art=cover"', html)
+            self.client.force_login(self.other)
+            self.assertIn("https://images.example/images/public.jpg?signed=1", self.client.get(endpoint).json()["html"])
+            sign.assert_called_once()
+            self.assertEqual(sign.call_args.args, ("images/public.jpg",))
+            self.assertEqual(sign.call_args.kwargs["expire"], 60)
+
+            self.event.is_public = False
+            self.event.save(update_fields=["is_public"])
+            self.assertNotIn("images.example", self.client.get(endpoint).json()["html"])
+            self.client.logout()
+            self.assertEqual(self.client.get(poster + "?art=cover").status_code, 404)
+            sign.assert_called_once()
+
     def test_pages(self):
         self.assertEqual(self.event.people.count(),3)
         self.assertContains(self.client.get(self.path),"Google Calendar")

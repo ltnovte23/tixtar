@@ -1,3 +1,6 @@
+from datetime import timedelta
+from hashlib import sha256
+import logging
 from uuid import uuid4
 from botocore.exceptions import BotoCoreError, ClientError
 from django.conf import settings
@@ -28,6 +31,39 @@ from .overview_cache import cache_call, page_key
 from .forms import EventCreateForm, EventForm, EventListForm, EventRecordForm
 
 PAGE_SIZE = 9
+logger = logging.getLogger(__name__)
+
+
+def attach_public_posters(page):
+    if not settings.R2_ENABLED:
+        return
+    covers = [
+        (event, "public-poster:v1:" + sha256(event.poster_key.encode()).hexdigest())
+        for event in page
+        if event.is_public and not event.removed and event.poster_on_r2 and event.poster_key
+        and not getattr(event, "has_custom_poster", False)
+    ]
+    if not covers:
+        return
+    urls = cache_call("get_many", [key for _, key in covers]) or {}
+    generated = {}
+    for event, key in covers:
+        if key not in urls and key not in generated:
+            try:
+                # An absolute expiry also bounds browser caching for lazy-loaded images.
+                generated[key] = storages["user_uploads"].url(
+                    event.poster_key,
+                    expire=60,
+                    parameters={
+                        "ResponseCacheControl": "private, must-revalidate",
+                        "ResponseExpires": timezone.now() + timedelta(seconds=30),
+                    },
+                )
+            except (BotoCoreError, ClientError, OSError):
+                logger.warning("Unable to sign public poster for event %s", event.pk)
+        event.public_poster_url = urls.get(key) or generated.get(key)
+    if generated:
+        cache_call("set_many", generated, timeout=20)
 
 
 @never_cache
@@ -167,7 +203,7 @@ def overview_page(request, *, section):
         else:
             items = items.order_by(F("event_date").asc(nulls_last=True), "pk")
 
-    if section in ("events", "collection", "mine"):
+    if section in ("events", "collection", "mine") or (section == "public-events" and request.user.is_authenticated):
         items = discovery.cards(items, request.user)
     number = request.GET.get("page", "1")
     # Time-sensitive filters and private photo data must not reuse cached HTML.
@@ -197,6 +233,8 @@ def overview_page(request, *, section):
         partial = "lists"
     elif section == "list-shows":
         partial = "events"
+    elif section == "public-events":
+        attach_public_posters(page)
     html = render_to_string(
         f"tixtar/partials/{partial}.html",
         {"page": page, "keyword": keyword, "section": section, "period": period, "mode": mode, "states":Plan.STATES, **extra},

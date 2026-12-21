@@ -58,6 +58,14 @@ function setupPanel(panel) {
   const next = find("[data-next]");
   let controller;
 
+  results.addEventListener("error", event => {
+    const image = event.target;
+    if (!(image instanceof HTMLImageElement) || !image.dataset.posterFallback) return;
+    const fallback = image.dataset.posterFallback;
+    delete image.dataset.posterFallback;
+    image.src = fallback;
+  }, true);
+
   async function load(page, keyword, focus = false) {
     panel.hidden = false;
     controller?.abort();

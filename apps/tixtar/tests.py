@@ -85,8 +85,9 @@ class OverviewTests(TestCase):
         self.assertNotContains(shell, "item-")
         self.assertContains(shell, f'data-url="{self.lists}"')
         explore = self.client.get(reverse("tixtar:explore"))
+        public_events = reverse("tixtar:public-events")
         for period in ("upcoming", "past", "undated"):
-            self.assertContains(explore, f'data-url="{self.events}?period={period}"')
+            self.assertContains(explore, f'data-url="{public_events}?period={period}"')
         first = self.client.get(self.lists).json()
         self.assertEqual((first["total"], first["pages"]), (11, 2))
         self.assertEqual(first["html"].count("<article "), 9)
@@ -166,11 +167,11 @@ class OverviewTests(TestCase):
         positions = [nav.index(label) for label in (
             "探索活動", "新增演出活動", "新增參加紀錄", "建立新活動清單", "新增活動群組", "私人圖片與CSV匯出")]
         self.assertEqual(positions, sorted(positions))
-        self.assertNotIn('api/events/?period=', html)
+        self.assertNotIn(f'{reverse("tixtar:public-events")}?period=', html)
         html = self.client.get(reverse("tixtar:explore")).content.decode()
         self.assertNotIn('name="period"', html)
         for period in ("upcoming", "past", "undated"):
-            self.assertIn(f'api/events/?period={period}', html)
+            self.assertIn(f'{reverse("tixtar:public-events")}?period={period}', html)
         Event.objects.create(title="TBA")
         Event.objects.create(title="hidden", owner=self.user, is_public=False)
         Event.objects.create(title="dated", event_date=timezone.now())
