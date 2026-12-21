@@ -17,6 +17,20 @@ from django.urls import reverse
     ACCOUNT_EMAIL_VERIFICATION_SUPPORTS_RESEND=2,
 )
 class SignupCodeTests(TestCase):
+    def test_duplicate_signup_email_links_to_public_site(self):
+        user = get_user_model().objects.create_user("old", "fan@example.com", "test-password")
+        EmailAddress.objects.create(user=user, email=user.email, primary=True, verified=True)
+        with self.settings(ALLOWED_HOSTS=["127.0.0.1"]):
+            self.client.post(reverse("account_signup"), {
+                "username": "newfan", "email": user.email, "display_name": "Fan",
+                "password1": "Long-test-28593!", "password2": "Long-test-28593!",
+            }, HTTP_HOST="127.0.0.1:8000")
+        message = mail.outbox[-1]
+        self.assertIn("已註冊", message.subject)
+        for body in (message.body, message.alternatives[0].content):
+            self.assertIn("https://tixtar-demo.ltnovte23.app/accounts/password/reset/", body)
+            self.assertNotIn("127.0.0.1", body)
+
     def test_signup_password_rules(self):
         def submit(value):
             return self.client.post(reverse("account_signup"), {

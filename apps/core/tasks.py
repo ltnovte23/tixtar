@@ -24,9 +24,19 @@ def csv_cell(value):
     return text
 
 
+def csv_rows(owner_id):
+    from apps.tixtar.models import EventRecord
+
+    yield ["清單", "演出", "日期", "地點", "座位", "門票", "交通", "住宿", "餐飲", "周邊", "合計 TWD"]
+    rows = EventRecord.objects.filter(event_list__owner_id=owner_id).order_by(
+        "date", "pk"
+    ).values_list("event_list__name", "event_title", "date", "venue", "seat_info", *EventRecord.COSTS)
+    for row in rows.iterator():
+        yield [*map(csv_cell, row[:5]), *row[5:], sum(row[5:])]
+
+
 @shared_task
 def export_records(member_pk, token):
-    from apps.tixtar.models import EventRecord
     from .models import MemberFiles
 
     current = MemberFiles.objects.filter(pk=member_pk, export_id=token, export_status="pending")
@@ -35,14 +45,8 @@ def export_records(member_pk, token):
         return
     try:
         storage = storages[settings.CSV_EXPORT_STORAGE]
-        rows = EventRecord.objects.filter(event_list__owner_id=member.owner_id).order_by(
-            "date", "pk"
-        ).values_list("event_list__name", "event_title", "date", "venue", "seat_info", *EventRecord.COSTS)
         with TemporaryFile(mode="w+", encoding="utf-8-sig", newline="") as stream:
-            writer = csv.writer(stream)
-            writer.writerow(["清單", "演出", "日期", "地點", "座位","門票","交通","住宿","餐飲","周邊","合計 TWD"])
-            for row in rows.iterator():
-                writer.writerow([*map(csv_cell, row[:5]), *row[5:], sum(row[5:])])
+            csv.writer(stream).writerows(csv_rows(member.owner_id))
             stream.flush()
             stream.buffer.seek(0)
             key = storage.save(f"exports/{token}.csv", File(stream.buffer))

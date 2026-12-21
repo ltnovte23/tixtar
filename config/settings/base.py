@@ -259,11 +259,10 @@ else:
 
 CSV_EXPORT_INLINE = os.getenv("TIXTAR_CSV_EXPORT_INLINE") == "1"
 CSV_EXPORT_STORAGE = "default"
-if CSV_EXPORT_INLINE:
+if CSV_EXPORT_INLINE and R2_ENABLED:
     from botocore.config import Config
 
-    if not R2_ENABLED:
-        raise ImproperlyConfigured("Inline CSV export requires a private R2 bucket.")
+    # Keep earlier exports downloadable after switching to direct export.
     STORAGES["private_csv"] = {
         "BACKEND": STORAGES["user_uploads"]["BACKEND"],
         "OPTIONS": {
@@ -281,6 +280,7 @@ if CSV_EXPORT_INLINE:
     }
     CSV_EXPORT_STORAGE = "private_csv"
 
+ACCOUNT_EMAIL_ORIGIN = os.getenv("TIXTAR_PUBLIC_ORIGIN", "https://tixtar-demo.ltnovte23.app")
 RESEND_API_KEY = os.getenv("RESEND_API_KEY", "").strip()
 RESEND_FROM_EMAIL = os.getenv("RESEND_FROM_EMAIL", "").strip()
 EMAIL_BACKEND = "apps.accounts.email_backend.ResendBackend"

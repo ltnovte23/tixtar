@@ -1,6 +1,7 @@
 from .base import *
 
 DEBUG = os.getenv("DJANGO_TRUST_PROXY") != "1"
+CSV_EXPORT_INLINE = os.getenv("TIXTAR_CSV_EXPORT_INLINE", "1") == "1"
 
 ALLOWED_HOSTS = ["localhost", "127.0.0.1", "[::1]"] + [
     host.strip() for host in os.getenv("DJANGO_ALLOWED_HOSTS", "").split(",")

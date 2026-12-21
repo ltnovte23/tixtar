@@ -1,6 +1,6 @@
-import logging
+import csv
 from datetime import timedelta
-from io import BytesIO
+from io import BytesIO, StringIO
 from uuid import uuid4
 
 from botocore.exceptions import BotoCoreError, ClientError
@@ -10,7 +10,7 @@ from django.core.files.base import ContentFile
 from django.core.files.storage import storages
 from django.db import transaction
 from django.db.models import Q
-from django.http import FileResponse, Http404, JsonResponse
+from django.http import FileResponse, Http404, JsonResponse, StreamingHttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.views.decorators.cache import never_cache
@@ -20,9 +20,20 @@ from PIL import Image, ImageOps
 from redis.exceptions import RedisError
 
 from .models import MemberFiles
-from .tasks import export_records
+from .tasks import csv_rows, export_records
 
-logger = logging.getLogger(__name__)
+EXPORT_TIMEOUT = timedelta(minutes=5)
+
+
+def csv_download(owner_id):
+    yield "\ufeff"
+    chunk = StringIO(newline="")
+    writer = csv.writer(chunk)
+    for row in csv_rows(owner_id):
+        writer.writerow(row)
+        yield chunk.getvalue()
+        chunk.seek(0)
+        chunk.truncate()
 
 def clean_image(upload):
     if not upload or upload.size > 5 * 1024 * 1024:
@@ -84,7 +95,7 @@ def dashboard(request):
                     return redirect(f"{request.path}?record={record.pk}")
                 return redirect("core:assign", pk=photo.pk)
     return render(request, "core/files.html", {"member": member, "error": error,
-                                               "record": record})
+                                               "record": record, "direct_csv": settings.CSV_EXPORT_INLINE})
 
 
 @never_cache
@@ -145,23 +156,23 @@ def delete_photo(request, pk):
 
 @require_POST
 @login_required
+@never_cache
 def export(request):
+    if settings.CSV_EXPORT_INLINE:
+        return StreamingHttpResponse(
+            csv_download(request.user.pk),
+            content_type="text/csv; charset=utf-8",
+            headers={"Content-Disposition": 'attachment; filename="tixtar.csv"'},
+        )
     member, _ = MemberFiles.objects.get_or_create(owner=request.user)
     token = uuid4()
     now = timezone.now()
     claimed = MemberFiles.objects.filter(pk=member.pk).filter(
-        ~Q(export_status="pending") | Q(export_started__lt=now - timedelta(minutes=5))
+        ~Q(export_status="pending")
+        | Q(export_started__isnull=True)
+        | Q(export_started__lte=now - EXPORT_TIMEOUT)
     ).update(export_id=token, export_status="pending", export_started=now)
     if claimed:
-        if settings.CSV_EXPORT_INLINE:
-            try:
-                export_records.run(member.pk, str(token))
-            except Exception:
-                logger.exception("Inline CSV export failed")
-                MemberFiles.objects.filter(
-                    pk=member.pk, export_id=token, export_status="pending"
-                ).update(export_status="failed")
-            return redirect("core:files")
         try:
             export_records.apply_async(args=[member.pk, str(token)], retry=False)
         except (OperationalError, RedisError, OSError):
@@ -173,6 +184,10 @@ def export(request):
 @login_required
 def status(request):
     member = get_object_or_404(MemberFiles, owner=request.user)
+    if member.export_status == "pending" and (
+        member.export_started is None or member.export_started <= timezone.now() - EXPORT_TIMEOUT
+    ):
+        return JsonResponse({"status": "expired"})
     return JsonResponse({"status": member.export_status})
 
 

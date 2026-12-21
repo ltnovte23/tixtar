@@ -16,6 +16,10 @@ async function waitForExport() {
         document.getElementById("download").hidden = false;
         return;
       }
+      if (status === "expired" || status === "failed") {
+        progress.textContent = status === "expired" ? "匯出已逾時，可重新產生。" : "匯出失敗，可重新產生。";
+        return;
+      }
       if (status !== "pending") throw new Error();
       await new Promise(resolve => setTimeout(resolve, 3000));
     }
@@ -26,4 +30,4 @@ async function waitForExport() {
     generate.disabled = false;
   }
 }
-if (progress.dataset.state === "pending") waitForExport();
+if (progress?.dataset.state === "pending") waitForExport();

@@ -3,7 +3,7 @@ from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
 from django.core.files.uploadedfile import SimpleUploadedFile
-from django.test import TestCase
+from django.test import TestCase, override_settings
 from django.utils.timezone import localdate
 from PIL import Image
 
@@ -64,6 +64,7 @@ class FileTests(TestCase):
                 "ResponseContentDisposition": 'attachment; filename="tixtar-show.jpg"',
             })
 
+    @override_settings(CSV_EXPORT_INLINE=False)
     def test_private_export(self):
         for user, title in ((self.owner, "=123"), (self.other, "private-record")):
             item = EventList.objects.create(name="show", code=user.username, owner=user)
@@ -83,23 +84,27 @@ class FileTests(TestCase):
         self.client.logout()
         self.assertEqual(self.client.get("/files/download/").status_code, 302)
 
-    def test_inline_export_uses_configured_private_storage(self):
-        from django.core.files.storage import storages
+    def test_direct_export_downloads_even_with_a_stale_job(self):
         from .models import MemberFiles
 
-        with self.settings(CSV_EXPORT_INLINE=True, CSV_EXPORT_STORAGE="user_uploads"):
+        member = MemberFiles.objects.create(owner=self.owner, export_status="pending")
+        item = EventList.objects.create(name="測試", code="private-list", owner=self.owner)
+        EventRecord.objects.create(event_list=item, date=localdate(), event_title="=123")
+        self.assertEqual(self.client.get("/files/status/").json()["status"], "expired")
+        with self.settings(CSV_EXPORT_INLINE=True):
             with patch.object(export_records, "apply_async") as enqueue:
-                self.assertEqual(self.client.post("/files/export/").status_code, 302)
+                download = self.client.post("/files/export/")
                 enqueue.assert_not_called()
-            member = MemberFiles.objects.get(owner=self.owner)
-            self.assertEqual(member.export_status, "ready")
-            self.assertTrue(storages["user_uploads"].exists(member.csv_key))
-            self.assertFalse(storages["default"].exists(member.csv_key))
-            download = self.client.get("/files/download/")
             self.assertEqual(download.status_code, 200)
-            self.assertIn(b"TWD", b"".join(download.streaming_content))
+            self.assertEqual(download["Content-Disposition"], 'attachment; filename="tixtar.csv"')
+            self.assertIn("'=123", b"".join(download.streaming_content).decode("utf-8-sig"))
+            member.refresh_from_db()
+            self.assertEqual(member.export_status, "pending")
             self.client.force_login(self.other)
-            self.assertEqual(self.client.get("/files/download/").status_code, 404)
+            other = self.client.post("/files/export/")
+            self.assertNotIn(b"123", b"".join(other.streaming_content))
+            self.client.logout()
+            self.assertEqual(self.client.post("/files/export/").status_code, 302)
 
     def test_photo_assignment_and_permissions(self):
         from apps.tixtar.models import Event, ShowPhoto
