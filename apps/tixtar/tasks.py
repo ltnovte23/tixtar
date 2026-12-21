@@ -40,7 +40,7 @@ def dispatch_reminders():
     now = timezone.now()
     local = timezone.localtime(now)
     recent = now-timedelta(minutes=15)
-    rows = Plan.objects.select_related("owner","event").exclude(alerts=[],custom=None)
+    rows = Plan.objects.filter(calendar_hidden=False).select_related("owner","event").exclude(alerts=[],custom=None)
     for plan in rows.iterator():
         event = plan.event
         if event.removed or (not event.is_public and event.owner_id != plan.owner_id):

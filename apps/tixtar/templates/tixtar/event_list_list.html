@@ -7,9 +7,7 @@
 max-w-6xl
 {% endblock %}
 {% block tixtar_content %}
-{% if messages %}
-<div class="mb-4 space-y-2">{% for message in messages %}<p role="status" class="rounded-xl border border-blue-200 bg-blue-50 px-4 py-2 text-sm font-medium text-blue-900">{{ message }}</p>{% endfor %}</div>
-{% endif %}
+{% include "core/flash_messages.html" %}
 <!-- 頂端標題與會員狀態區塊 -->
 <header class="flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
   <div>
@@ -39,13 +37,13 @@ max-w-6xl
   <a href="{% url 'core:files' %}" class="paper-card rounded-2xl px-2 py-3 text-sm font-bold text-blue-700">私人圖片與CSV匯出</a>
 </nav>
 
-{% include "tixtar/partials/stats.html" %}
+<div data-personal-stats>{% include "tixtar/partials/stats.html" %}</div>
 <section id="wallet" class="hub hub-section scroll-mt-24">
   <div class="stub-head">
     <h2>我的票夾</h2>
     {% if attendance_list %}<a class="back" href="{% url 'tixtar:list-detail' attendance_list %}">我的參加紀錄 ↗</a>{% endif %}
   </div>
-  <p>加入清單不會產生票根。移除票根不會刪除參加紀錄，可在「已移除」還原。</p>
+  <p>移除票根也會從私人行事曆移除該場次。可在「已移除」還原，參加紀錄會保留。</p>
   <small>個人紀念票根僅自己可見，不能作為入場憑證。</small>
   <p role="status" id="wallet-feedback"></p>
   {% include "tixtar/partials/poster_editor.html" %}

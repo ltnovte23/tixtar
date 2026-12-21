@@ -5,6 +5,7 @@ from django.test import TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 
+from .models import Event
 from .ticket_models import TicketConversation, TicketListing
 
 
@@ -49,20 +50,55 @@ class TicketExchangeTests(TestCase):
         self.assertEqual(second["html"].count("<article"), 1)
         self.assertIn("找不到", self.client.get(endpoint, {"q": "沒有這場"}).json()["html"])
 
-    def test_exchange_requires_wanted_terms_and_transfer_uses_face_price(self):
+    def test_listing_form_creates_all_three_kinds_with_venue_and_price(self):
         self.client.force_login(self.visitor)
+        page = self.client.get(self.url("create"))
+        self.assertContains(page, self.url("options", field="title"))
+        self.assertContains(page, self.url("options", field="venue"))
         form = {
-            "kind": "exchange", "title": "巡演", "show_date": self.listing.show_date.isoformat(),
+            "title": "巡演", "venue": "台北小巨蛋", "show_date": self.listing.show_date.isoformat(),
             "area": "B 區", "quantity": 1, "face_price": 1800, "handoff": "official",
         }
-        response = self.client.post(self.url("create"), form)
-        self.assertContains(response, "請填寫希望換到的票券條件")
+        response = self.client.post(self.url("create"), {**form, "kind": "wanted", "venue": ""})
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("venue", response.context["form"].errors)
         self.assertFalse(TicketListing.objects.filter(owner=self.visitor).exists())
-        response = self.client.post(self.url("create"), {**form, "wanted": "相同場次的 A 區"})
-        self.assertEqual(response.status_code, 302)
-        listing = TicketListing.objects.get(owner=self.visitor)
-        self.assertEqual(listing.face_price, 1800)
-        self.assertEqual(listing.wanted, "相同場次的 A 區")
+        for kind in TicketListing.Kind:
+            with self.subTest(kind=kind):
+                response = self.client.post(self.url("create"), {**form, "kind": kind})
+                self.assertEqual(response.status_code, 302)
+                listing = TicketListing.objects.get(owner=self.visitor, kind=kind)
+                self.assertEqual(listing.face_price, 1800)
+                self.assertEqual(listing.venue, "台北小巨蛋")
+                self.assertContains(self.client.get(response.url), listing.venue)
+        wanted = TicketListing.objects.get(owner=self.visitor, kind="wanted")
+        filtered = self.client.get(self.url("listings"), {"q": "小巨蛋", "kind": "wanted"}).json()
+        self.assertEqual(filtered["total"], 1)
+        self.assertIn("求票預算", filtered["html"])
+        self.assertIn("官方轉票", filtered["html"])
+        self.client.post(self.url("close", pk=wanted.pk))
+        self.assertContains(self.client.get(self.url("detail", pk=wanted.pk)), "已徵到")
+
+    def test_option_search_only_returns_public_events_and_distinct_paginated_names(self):
+        titles = self.url("options", field="title")
+        venues = self.url("options", field="venue")
+        self.assertEqual(self.client.get(titles).status_code, 401)
+        self.client.force_login(self.owner)
+        Event.objects.create(owner=self.owner, title="隱藏節目", venue="隱藏地點", is_public=False)
+        Event.objects.create(owner=self.owner, title="下架節目", venue="隱藏地點", is_public=True, removed=True)
+        for number in range(10):
+            Event.objects.create(
+                title=f"公開節目 {number:02}", artist="範例樂團", venue="台北小巨蛋", city="台北", is_public=True
+            )
+        Event.objects.create(title="公開節目 00", venue="台北小巨蛋", city="台北", is_public=True)
+        first = self.client.get(titles, {"q": "公開節目"}).json()
+        self.assertEqual((first["total"], first["page"], first["pages"]), (10, 1, 2))
+        self.assertEqual(len(first["names"]), 9)
+        self.assertEqual(self.client.get(titles, {"q": "範例樂團", "page": 999}).json()["names"], ["公開節目 09"])
+        self.assertEqual(self.client.get(titles, {"q": "隱藏"}).json()["names"], [])
+        self.assertEqual(self.client.get(venues, {"q": "台北"}).json()["names"], ["台北小巨蛋"])
+        self.assertEqual(self.client.get(venues, {"q": "隱藏"}).json()["names"], [])
+        self.assertEqual(self.client.post(titles, {"name": "不可新增"}).status_code, 405)
 
     def test_public_messages_escape_markup_and_closed_listing_rejects_post(self):
         page = self.url("detail", pk=self.listing.pk)
@@ -99,3 +135,23 @@ class TicketExchangeTests(TestCase):
         self.assertEqual(self.client.post(first.url, {"body": "unauthorized"}).status_code, 404)
         self.client.logout()
         self.assertEqual(self.client.get(content).status_code, 401)
+
+    def test_delete_listing_only_by_owner_and_preserves_private_history(self):
+        pk = self.listing.pk
+        delete = self.url("delete", pk=pk)
+        self.client.force_login(self.visitor)
+        thread = self.client.post(self.url("contact", pk=pk)).url
+        self.client.post(thread, {"body": "保留對話紀錄"})
+        self.assertEqual(self.client.post(delete).status_code, 404)
+        self.client.force_login(self.owner)
+        self.assertEqual(self.client.get(delete).status_code, 405)
+        self.assertEqual(self.client.post(delete).status_code, 302)
+        self.assertEqual(self.client.get(self.url("listings"), {"status": "all"}).json()["total"], 0)
+        self.assertEqual(self.client.get(self.url("detail", pk=pk)).status_code, 404)
+        self.assertEqual(self.client.get(self.url("comments", pk=pk)).status_code, 404)
+        self.client.force_login(self.visitor)
+        self.assertContains(self.client.get(thread), "已刪除刊登")
+        messages = self.url("messages", pk=TicketConversation.objects.get().pk)
+        self.assertIn("保留對話紀錄", self.client.get(messages).json()["html"])
+        self.assertEqual(self.client.post(self.url("contact", pk=pk)).status_code, 404)
+        self.assertContains(self.client.post(thread, {"body": "晚到的留言"}), "這則刊登已結束")

@@ -59,6 +59,32 @@
 
 .ticket-form .errorlist { color: #b91c1c; font-weight: 650; }
 html[data-theme="dark"] .ticket-form .errorlist { color: #fca5a5; }
+
+.ticket-form [data-panel-body] {
+  margin-top: .4rem;
+  padding: .65rem;
+  border: 1px solid var(--line);
+  border-radius: .65rem;
+  background: var(--paper);
+  color: var(--ink);
+}
+
+.ticket-form [data-panel-body] button {
+  min-height: 44px;
+  padding: .5rem .75rem;
+  text-underline-offset: .15em;
+}
+
+.ticket-form [data-options] button {
+  display: block;
+  width: 100%;
+  text-align: start;
+  overflow-wrap: anywhere;
+  border-bottom: 1px solid var(--line);
+}
+
+.ticket-form [data-panel-body] :is(button:hover, a) { text-decoration: underline; }
+.ticket-form [data-panel-body] button:disabled { opacity: .5; }
 :is(.ticket-form, .ticket-search, .ticket-grid) :focus-visible,
 :is(.ticket-link, .ticket-action):focus-visible {
   outline: 3px solid #5278f1;

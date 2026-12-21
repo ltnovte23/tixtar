@@ -8,7 +8,7 @@ function setupPanel(panel) {
   if (key === "calendar") {
     panel.addEventListener("click", async event => {
       const button = event.target.closest("[data-remove-calendar]");
-      if (!button || !confirm("從我的行事曆與匯出檔移除此行程及相關開賣時間？活動、參加紀錄和票根都會保留。")) return;
+      if (!button || !confirm("確定移除此場活動的個人行程？票夾、行事曆、倒數和行程提醒會一起移除，參加紀錄與照片會保留。")) return;
       const feedback = document.querySelector("#calendar-feedback");
       button.disabled = true;
       feedback.textContent = "移除中…";
@@ -22,8 +22,9 @@ function setupPanel(panel) {
           return;
         }
         if (!response.ok || !(await response.json()).removed) throw Error();
-        feedback.textContent = "已從我的行事曆移除。";
+        feedback.textContent = "已從我的行事曆與票夾移除。";
         panel.dispatchEvent(new Event("refresh"));
+        document.querySelector('[data-panel="wallet"]')?.dispatchEvent(new Event("refresh"));
       } catch {
         feedback.textContent = "移除失敗，請再按一次移除重試。";
       } finally {
@@ -95,6 +96,8 @@ function setupPanel(panel) {
       }
       // Only insert the same-origin, autoescaped Django partial.
       results.innerHTML = data.html;
+      const stats = key === "calendar" && document.querySelector("[data-personal-stats]");
+      if (stats && typeof data.stats === "string") stats.innerHTML = data.stats;
       if (key === "list-targets") panel.dispatchEvent(new Event("listsLoaded"));
       results.hidden = false;
       status.textContent = data.total === 0

@@ -5,7 +5,7 @@
 {% block tixtar_content %}
 <div class="hub">
 <a class="back" href="{% url 'tixtar:list-list' %}">← 我的行程</a>
-{% for message in messages %}<p role="status">{{ message }}</p>{% endfor %}
+{% include "core/flash_messages.html" %}
 <section class="surface">
 <div class="artist-row artist-profile">
   {% include "tixtar/partials/artist_avatar.html" %}

@@ -27,6 +27,7 @@
 {% if user.is_authenticated %}
 {% if event.owner_id == user.pk %}
 <a class="tile-link block" href="{% url 'tixtar:event-edit' event.pk %}">編輯活動與公開設定</a>
+{% if section == "mine" %}<a class="tile-link block" href="{% url 'tixtar:detail' event.pk %}#delete-event">刪除活動</a>{% endif %}
 {% endif %}
 {% include "tixtar/partials/plan.html" %}
 <a class="tile-link" href="{% url 'tixtar:global-record-create' %}?event_id={{ event.pk }}">＋ 加入參加紀錄</a>

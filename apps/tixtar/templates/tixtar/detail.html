@@ -29,7 +29,7 @@
 {% block tixtar_content %}
 <div class="hub">
 <a class="back" href="{% if user.is_authenticated %}{% url 'tixtar:list-list' %}{% else %}{% url 'core:home' %}{% endif %}">← {% if user.is_authenticated %}我的行程{% else %}回首頁{% endif %}</a>
-{% for message in messages %}<p role="status">{{ message }}</p>{% endfor %}
+{% include "core/flash_messages.html" %}
 <article class="feature">
 <div class="cover">{% if event.poster_key or event.has_custom_poster %}<img src="{% url 'tixtar:poster' event.pk %}{% if event.has_custom_poster %}?v={{ plan.updated|date:'U' }}{% endif %}" class="art-backdrop" alt="" aria-hidden="true"><img src="{% url 'tixtar:poster' event.pk %}{% if event.has_custom_poster %}?v={{ plan.updated|date:'U' }}{% endif %}" alt="{{ event.title }} 海報">{% else %}<span>{{ event.artist|default:event.title }}</span>{% endif %}<b>{% if event.has_custom_poster %}個人海報 · {% endif %}{{ event.sale_label }}</b></div>
 <div><small>{{ event.category }} · {% if event.removed %}已下架{% elif event.is_public %}公開演出{% else %}私人演出{% endif %}</small>
@@ -134,7 +134,16 @@
   <form method="post">{% csrf_token %}<button class="action" name="action" value="restore">重新上架活動</button></form>
 {% else %}
   <details><summary>下架活動</summary><form method="post">{% csrf_token %}<p>下架後會從公開列表隱藏，但其他會員的收藏與參加紀錄仍會保留；你之後也能隨時重新上架。</p><button class="warning" name="action" value="remove">確認下架</button></form></details>
-{% endif %}</div>
+{% endif %}
+  <details id="delete-event">
+    <summary>刪除活動</summary>
+    <form method="post" action="{% url 'tixtar:event-delete' event.pk %}">
+      {% csrf_token %}
+      <p>活動與行程連結會從所有清單移除，無法復原。已建立的參加紀錄與照片仍會保留。</p>
+      <button class="warning" type="submit">確認刪除活動</button>
+    </form>
+  </details>
+</div>
 {% elif event.is_public %}<details class="surface"><summary>回報錯誤或檢舉</summary><form method="post">{% csrf_token %}<input required maxlength="500" name="reason" aria-label="回報原因" placeholder="請說明原因"><button name="action" value="report" class="action">送交管理員</button></form></details>{% endif %}
 {% include "tixtar/partials/collection.html" with title="相關演出" mode="related" params=related %}
 {% elif public_related %}

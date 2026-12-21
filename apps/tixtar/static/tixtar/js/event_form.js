@@ -7,7 +7,7 @@ for (const box of document.querySelectorAll("[data-picker]")) {
   const notice = find("[data-notice]"), add = find("[data-new]");
   const feedback = find("[data-feedback]");
   const more = find("[data-more]");
-  const addLabel = add.textContent;
+  const addLabel = add?.textContent;
   input.autocomplete = "off";
   let returning = false;
   function close() {
@@ -24,14 +24,17 @@ for (const box of document.querySelectorAll("[data-picker]")) {
     }
     input.value = selected;
     returnFocus();
+    if (!add) feedback.textContent = "已選用「" + selected + "」。";
   }
   let current, delay;
   function reset() {
     clearTimeout(delay);
     current?.abort();
     current = null;
-    notice.hidden = add.hidden = add.disabled = true;
-    add.textContent = addLabel;
+    if (add) {
+      notice.hidden = add.hidden = add.disabled = true;
+      add.textContent = addLabel;
+    }
     retry.hidden = login.hidden = nav.hidden = true;
     options.replaceChildren();
     status.textContent = "";
@@ -56,9 +59,10 @@ for (const box of document.querySelectorAll("[data-picker]")) {
       if (!response.ok) throw new Error();
       const data = await response.json();
       if (controller !== current) return;
-      status.textContent = data.names.length ? "共 " + data.total + " 筆 · 第 " + data.page + " / " + data.pages + " 頁，點選名稱帶入" :
-        query ? "找不到符合的名稱，可按下方＋新增。" : "尚無資料，請輸入名稱後按＋新增。";
-      if (query && !data.exact) {
+      const empty = query ? "找不到符合的名稱。" : "目前沒有可選的資料。";
+      const guidance = add ? " 可輸入名稱後按＋新增。" : " 可直接填寫。";
+      status.textContent = data.names.length ? "共 " + data.total + " 筆 · 第 " + data.page + " / " + data.pages + " 頁，點選名稱帶入" : empty + guidance;
+      if (add && query && !data.exact) {
         notice.hidden = add.hidden = add.disabled = false;
         add.textContent = "＋ 新增「" + query + "」";
         add.onclick = () => register(query);
@@ -174,7 +178,7 @@ for (const box of document.querySelectorAll("[data-picker]")) {
       event.preventDefault();
       if (panel.hidden) browse();
       else if (event.key === "Enter") load(1);
-      else (options.querySelector("button") || (!add.hidden && add))?.focus?.();
+      else (options.querySelector("button") || (add && !add.hidden && add))?.focus();
     }
   };
   document.addEventListener("focusin", event => {

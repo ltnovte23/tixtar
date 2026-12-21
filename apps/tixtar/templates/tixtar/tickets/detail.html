@@ -8,12 +8,8 @@
     <h1 class="ticket-wrap text-2xl font-black">{{ listing.title }}</h1>
     <p class="ticket-wrap text-sm">刊登者 {{ listing.owner.username }}</p>
     <dl class="ticket-facts">
-      <dt>場次日期</dt><dd>{{ listing.show_date|date:"Y/m/d" }}</dd>
-      <dt>票區</dt><dd class="ticket-wrap">{{ listing.area }}</dd>
-      <dt>數量</dt><dd>{{ listing.quantity }} 張{% if listing.adjacent %}・連號{% endif %}</dd>
-      <dt>票面原價</dt><dd>NT$ {{ listing.face_price }}／張</dd>
+      {% include "tixtar/tickets/facts.html" %}
       {% if listing.platform %}<dt>售票平台</dt><dd class="ticket-wrap">{{ listing.platform }}</dd>{% endif %}
-      <dt>交付方式</dt><dd>{{ listing.get_handoff_display }}</dd>
       {% if listing.named_ticket %}<dt>入場限制</dt><dd>實名制，請先確認官方轉讓規定。</dd>{% endif %}
       {% if listing.wanted %}<dt>想交換</dt><dd class="ticket-wrap">{{ listing.wanted }}</dd>{% endif %}
     </dl>
@@ -23,7 +19,7 @@
         {% if user == listing.owner %}
           <form method="post" action="{% url 'tixtar:ticket-close' listing.pk %}">
             {% csrf_token %}
-            <button class="ticket-action">{% if listing.kind == "transfer" %}標記已售出{% else %}標記已換出{% endif %}</button>
+            <button class="ticket-action">標記{{ listing.closed_label }}</button>
           </form>
         {% else %}
           <form method="post" action="{% url 'tixtar:ticket-contact' listing.pk %}">
@@ -32,6 +28,16 @@
         {% endif %}
       {% endif %}
       <a class="ticket-link" href="{% url 'tixtar:ticket-inbox' %}">我的對話</a>
+      {% if user == listing.owner %}
+        <details>
+          <summary class="ticket-link cursor-pointer">刪除刊登</summary>
+          <form method="post" action="{% url 'tixtar:ticket-delete' listing.pk %}" class="mt-2 space-y-2">
+            {% csrf_token %}
+            <p>刪除後，刊登和留言會從交流區移除。原有私訊可查看，對話將停止收訊。</p>
+            <button type="submit" class="ticket-action">確認刪除刊登</button>
+          </form>
+        </details>
+      {% endif %}
     </div>
   </article>
   <section class="space-y-4">

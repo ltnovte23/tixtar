@@ -5,7 +5,11 @@
   <a class="ticket-link" href="{% url 'tixtar:ticket-inbox' %}">← 我的票券對話</a>
   <div class="paper-card rounded-2xl p-5 space-y-2">
     <h1 class="text-2xl font-black">票券私訊</h1>
-    <a class="ticket-wrap underline" href="{% url 'tixtar:ticket-detail' thread.listing.pk %}">{{ thread.listing.title }}</a>
+    {% if thread.listing.deleted_at %}
+      <p class="ticket-wrap">{{ thread.listing.title }}</p>
+    {% else %}
+      <a class="ticket-wrap underline" href="{% url 'tixtar:ticket-detail' thread.listing.pk %}">{{ thread.listing.title }}</a>
+    {% endif %}
     <p class="ticket-wrap text-sm">對話對象 {% if user == thread.listing.owner %}{{ thread.interested_member.username }}{% else %}{{ thread.listing.owner.username }}{% endif %}・{{ thread.listing.status_label }}</p>
   </div>
   {% if not thread.listing.closed_at or form.errors %}

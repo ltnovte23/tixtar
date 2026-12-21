@@ -246,6 +246,8 @@ def overview_page(request, *, section):
         "pages": page.paginator.num_pages,
         "total": page.paginator.count,
     }
+    if section == "calendar" and extra["personal"]:
+        payload["stats"] = render_to_string("tixtar/partials/stats.html", discovery.overview(request.user), request=request)
     if key:
         cache_call("set", key, payload)
     return JsonResponse(payload)
@@ -483,6 +485,18 @@ class EventUpdateView(OwnedListMixin, EventWrite, UpdateView):
 
     def get_success_url(self):
         return reverse_lazy("tixtar:detail",args=[self.object.pk])
+
+
+@login_required
+@require_http_methods(["POST"])
+def delete_event(request, pk):
+    from django.contrib import messages
+
+    event = get_object_or_404(Event, pk=pk, owner=request.user)
+    title = event.title
+    event.delete()
+    messages.success(request, f"已刪除活動「{title}」。")
+    return redirect(reverse("tixtar:list-list") + "#mine")
 
 
 class EventCreateView(LoginRequiredMixin, EventWrite, CreateView):
@@ -727,14 +741,7 @@ def wallet_visibility(request, source, pk):
     action = request.POST.get("action")
     if action not in ("remove", "restore"):
         return JsonResponse({"error": "invalid_action"}, status=400)
-    if source == "record":
-        owned = hub.records(request.user)
-        record = get_object_or_404(owned, pk=pk)
-        targets = owned.filter(event_id=record.event_id, date=record.date) if record.event_id else owned.filter(pk=pk)
-    elif source == "show":
-        targets = Plan.objects.filter(owner=request.user, event_id=pk, status__in=["paid","ticket","seen","miss"])
-    else:
+    if source not in ("show", "record"):
         raise Http404
-    if not targets.update(wallet_hidden=action == "remove"):
-        raise Http404
+    hub.set_personal_visibility(request.user, source, pk, hidden=action == "remove")
     return JsonResponse({"ok": True})

@@ -3,30 +3,37 @@ from django.contrib.auth.decorators import login_required
 from django.core.paginator import Paginator
 from django.db import transaction
 from django.db.models import Q
-from django.http import JsonResponse
+from django.db.models.functions import Coalesce
+from django.http import Http404, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.template.loader import render_to_string
 from django.utils import timezone
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_GET, require_POST, require_http_methods
 
+from .models import Event
 from .ticket_models import TicketConversation, TicketListing
 
 
 class ListingForm(forms.ModelForm):
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["venue"].required = True
+        for field in ("title", "venue"):
+            self.fields[field].widget.attrs.update({
+                "placeholder": "點擊查看已有名稱，或輸入關鍵字",
+                "aria-controls": f"picker-{field}",
+                "aria-expanded": "false",
+            })
+
     class Meta:
         model = TicketListing
-        fields = [
-            "kind", "title", "show_date", "quantity", "area", "face_price",
-            "platform", "handoff", "adjacent", "named_ticket", "wanted", "notes",
-        ]
+        fields = ["kind", "title", "venue", "show_date", "area", "quantity", "face_price", "handoff"]
         widgets = {
             "show_date": forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"),
-            "notes": forms.Textarea(attrs={"rows": 4}),
         }
         help_texts = {
-            "face_price": "填寫票面所列的每張原價，請勿加收費用或搭售。",
-            "wanted": "若刊登換票，填寫希望交換的節目、日期、票區或張數。",
+            "face_price": "讓票與換票請填每張票面原價。求票請填可接受的每張預算。",
         }
 
     def clean_show_date(self):
@@ -34,15 +41,6 @@ class ListingForm(forms.ModelForm):
         if value < timezone.localdate():
             raise forms.ValidationError("請選擇今天或未來的場次。")
         return value
-
-    def clean(self):
-        cleaned = super().clean()
-        if cleaned.get("kind") == TicketListing.Kind.EXCHANGE:
-            if not cleaned.get("wanted"):
-                self.add_error("wanted", "請填寫希望換到的票券條件。")
-        else:
-            cleaned["wanted"] = ""
-        return cleaned
 
 
 class DiscussionForm(forms.Form):
@@ -71,7 +69,7 @@ def member_threads(user):
 @never_cache
 @require_GET
 def board(request):
-    return render(request, "tixtar/tickets/board.html")
+    return render(request, "tixtar/tickets/board.html", {"ticket_kinds": TicketListing.Kind.choices})
 
 
 @never_cache
@@ -79,19 +77,42 @@ def board(request):
 def listings(request):
     if not request.user.is_authenticated:
         return JsonResponse({"error": "login_required"}, status=401)
-    keyword = request.GET.get("q", "").strip()[:160]
+    keyword = request.GET.get("q", "").strip()[:200]
     kind = request.GET.get("kind")
     status = request.GET.get("status", "open")
-    items = TicketListing.objects.select_related("owner").order_by("-created_at", "-pk")
+    items = TicketListing.objects.filter(deleted_at=None).select_related("owner").order_by("-created_at", "-pk")
     if status != "all":
         items = items.filter(closed_at__isnull=status != "closed")
     if kind in TicketListing.Kind.values:
         items = items.filter(kind=kind)
     if keyword:
         items = items.filter(
-            Q(title__icontains=keyword) | Q(area__icontains=keyword) | Q(platform__icontains=keyword)
+            Q(title__icontains=keyword) | Q(venue__icontains=keyword) |
+            Q(area__icontains=keyword) | Q(platform__icontains=keyword)
         )
     return ajax_page(request, items, "tixtar/tickets/listings.html", keyword=keyword)
+
+
+@never_cache
+@require_GET
+def listing_options(request, field):
+    if not request.user.is_authenticated:
+        return JsonResponse({"error": "login_required"}, status=401)
+    if field not in ("title", "venue"):
+        raise Http404
+    keyword = request.GET.get("q", "").strip()[:200]
+    events = Event.objects.filter(is_public=True, removed=False).exclude(**{field: ""})
+    match = Q(**{f"{field}__icontains": keyword})
+    if field == "title":
+        match |= Q(artist__icontains=keyword) | Q(venue__icontains=keyword)
+    else:
+        match |= Q(city__icontains=keyword) | Q(country__icontains=keyword)
+    names = events.filter(match).order_by(field).values_list(field, flat=True).distinct()
+    page = Paginator(names, 9).get_page(request.GET.get("page", "1"))
+    return JsonResponse({
+        "names": list(page), "page": page.number, "pages": page.paginator.num_pages,
+        "total": page.paginator.count,
+    })
 
 
 @login_required
@@ -111,11 +132,11 @@ def create(request):
 @never_cache
 @require_http_methods(["GET", "POST"])
 def detail(request, pk):
-    listing = get_object_or_404(TicketListing.objects.select_related("owner"), pk=pk)
+    listing = get_object_or_404(TicketListing.objects.select_related("owner"), pk=pk, deleted_at=None)
     form = DiscussionForm(request.POST if request.method == "POST" else None)
     if request.method == "POST" and form.is_valid():
         with transaction.atomic():
-            locked = TicketListing.objects.select_for_update().get(pk=pk)
+            locked = get_object_or_404(TicketListing.objects.select_for_update(), pk=pk, deleted_at=None)
             if locked.closed_at:
                 form.add_error(None, "這則刊登已結束。")
             else:
@@ -129,7 +150,7 @@ def detail(request, pk):
 def comments(request, pk):
     if not request.user.is_authenticated:
         return JsonResponse({"error": "login_required"}, status=401)
-    listing = get_object_or_404(TicketListing, pk=pk)
+    listing = get_object_or_404(TicketListing, pk=pk, deleted_at=None)
     items = listing.comments.select_related("author").order_by("-pk")
     return ajax_page(request, items, "tixtar/tickets/discussion.html", empty="目前還沒有留言。")
 
@@ -137,9 +158,23 @@ def comments(request, pk):
 @login_required
 @require_POST
 def close(request, pk):
-    listing = get_object_or_404(TicketListing, pk=pk, owner=request.user)
+    listing = get_object_or_404(TicketListing, pk=pk, owner=request.user, deleted_at=None)
     TicketListing.objects.filter(pk=pk, closed_at__isnull=True).update(closed_at=timezone.now())
     return redirect("tixtar:ticket-detail", pk=listing.pk)
+
+
+@login_required
+@require_POST
+def delete(request, pk):
+    from django.contrib import messages as flash
+
+    now = timezone.now()
+    if not TicketListing.objects.filter(pk=pk, owner=request.user, deleted_at=None).update(
+        deleted_at=now, closed_at=Coalesce("closed_at", now)
+    ):
+        raise Http404
+    flash.success(request, "已刪除刊登。原有私訊仍可在「我的對話」查看。")
+    return redirect("tixtar:ticket-board")
 
 
 @login_required
@@ -147,7 +182,7 @@ def close(request, pk):
 def contact(request, pk):
     with transaction.atomic():
         listing = get_object_or_404(
-            TicketListing.objects.select_for_update().exclude(owner=request.user), pk=pk
+            TicketListing.objects.select_for_update().exclude(owner=request.user), pk=pk, deleted_at=None
         )
         thread = listing.conversations.filter(interested_member=request.user).first()
         if not thread:

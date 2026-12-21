@@ -23,6 +23,7 @@
   {% block navbar %}{% include "core/includes/navbar.html" %}{% endblock %}
   {% block content %}{% endblock %}
   <script defer src="{% static 'core/js/theme.js' %}"></script>
+  <script defer src="{% static 'core/js/flash.js' %}"></script>
   {% if user.is_authenticated %}<div hidden id="member-token">{% csrf_token %}</div>
   <script defer src="{% static 'tixtar/js/hub.js' %}"></script>{% endif %}
   {% block extra_js %}{% endblock %}

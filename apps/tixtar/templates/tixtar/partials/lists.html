@@ -19,6 +19,7 @@
     </a>
     {% if user.is_authenticated and event_list.owner_id == user.pk %}
       <a class="back inline-block mt-4" href="{% url 'tixtar:list-edit' event_list.pk %}">編輯清單與公開設定</a>
+      {% if section == "lists" %}<a class="back inline-block mt-4" href="{% url 'tixtar:list-detail' event_list.pk %}#delete-list">刪除清單</a>{% endif %}
     {% endif %}
     </article>
   {% empty %}

@@ -6,7 +6,7 @@
 {% block tixtar_content %}
 <div class="hub">
 <a class="back" href="{% url 'tixtar:list-list' %}">← 我的行程</a>
-{% for message in messages %}<p role="status">{{ message }}</p>{% endfor %}
+{% include "core/flash_messages.html" %}
 <h1>{{ record.event_title }}</h1><p>{{ record.date }}　{{ record.venue|default:"" }}</p>
 <a class="action" href="{% url 'core:files' %}?record={{ record.pk }}">票根、視角與照片</a>
 <section class="surface"><h2>編輯參加紀錄</h2>

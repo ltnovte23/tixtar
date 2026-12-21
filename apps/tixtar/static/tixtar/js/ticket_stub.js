@@ -269,6 +269,7 @@
   panel.addEventListener("click", async event => {
     const button = event.target.closest("[data-visibility]");
     if (!button || button.disabled) return;
+    if (button.value === "remove" && !confirm("確定移除此場活動的個人行程？票夾、行事曆、倒數和行程提醒會一起移除，參加紀錄與照片會保留。")) return;
     const title = button.closest("[data-ticket]").querySelector("h3").textContent;
     button.disabled = true;
     feedback.textContent = "正在更新票夾…";
@@ -285,9 +286,10 @@
       }
       if (!response.ok || !(await response.json()).ok) throw new Error();
       feedback.textContent = button.value === "remove"
-        ? "已移除「" + title + "」，可在「已移除」還原。"
-        : "已還原「" + title + "」。";
+        ? "已從票夾與我的行事曆移除「" + title + "」，可在「已移除」還原。"
+        : "已在票夾與我的行事曆還原「" + title + "」。";
       panel.dispatchEvent(new Event("refresh"));
+      document.querySelector('[data-panel="calendar"]')?.dispatchEvent(new Event("refresh"));
     } catch {
       feedback.textContent = "無法確認變更，請再試一次。";
     } finally {

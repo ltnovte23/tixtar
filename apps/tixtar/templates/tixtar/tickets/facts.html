@@ -1,0 +1,6 @@
+<dt>地點</dt><dd class="ticket-wrap">{{ listing.venue|default:"未填寫" }}</dd>
+<dt>日期</dt><dd>{{ listing.show_date|date:"Y/m/d" }}</dd>
+<dt>區域</dt><dd class="ticket-wrap">{{ listing.area }}</dd>
+<dt>數量</dt><dd>{{ listing.quantity }} 張{% if listing.adjacent %}・連號{% endif %}</dd>
+<dt>{% if listing.kind == "wanted" %}求票預算{% else %}價錢{% endif %}</dt><dd>NT$ {{ listing.face_price }}／張</dd>
+<dt>交易方式</dt><dd>{{ listing.get_handoff_display }}</dd>

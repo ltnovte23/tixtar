@@ -824,8 +824,10 @@ class HubTest(TestCase):
         url = "/tixtar/api/calendar/"
         params = {"day":day, "scope":"mine"}
         self.client.post(self.path+"plan/", {"favorite":"1"})
+        Plan.objects.filter(owner=self.user, event=self.event).update(alerts=["show60"], custom=self.start)
         self.assertEqual(self.client.get(url, params).json()["total"], 0)
         row = EventRecord.objects.create(event_list=group, event=self.event, event_title="Live", date=day)
+        self.assertIn("Live", self.client.get(url, params).json()["stats"])
         path = f"/tixtar/calendar/show/{self.event.pk}/remove/"
         self.assertIn(path, self.client.get(url, params).json()["html"])
         self.assertNotIn(path, self.client.get(url, {"day":day}).json()["html"])
@@ -838,8 +840,57 @@ class HubTest(TestCase):
         self.assertNotContains(self.client.get("/tixtar/calendar.ics"),"SUMMARY:Live")
         self.assertTrue(group.events.filter(pk=self.event.pk).exists())
         row.refresh_from_db()
-        self.assertFalse(row.wallet_hidden)
+        self.assertTrue(row.wallet_hidden)
+        plan = Plan.objects.get(owner=self.user, event=self.event)
+        self.assertEqual(plan.alerts, [])
+        self.assertIsNone(plan.custom)
+        self.assertNotIn("Live", self.client.get(url, params).json()["stats"])
+        wallet = f"/tixtar/wallet/record/{row.pk}/visibility/"
+        self.assertEqual(self.client.post(wallet, {"action": "restore"}).status_code, 200)
+        self.assertIn("Live", self.client.get(url, params).json()["stats"])
+        self.assertEqual(self.client.post(wallet, {"action": "remove"}).status_code, 200)
+        self.assertEqual(self.client.get(url, params).json()["total"], 0)
+        self.assertNotIn("Live", self.client.get(url, params).json()["stats"])
         self.assertIn("Live",self.client.get(url,{"day":day}).json()["html"])
         manual = EventRecord.objects.create(event_list=group,event_title="Manual",date=day)
         self.assertEqual(self.client.post(f"/tixtar/calendar/record/{manual.pk}/remove/").status_code,200)
         self.assertEqual(self.client.get(url,params).json()["total"],0)
+
+    def test_only_event_publisher_can_delete_and_linked_records_survive(self):
+        group = EventList.objects.create(owner=self.other, code="keep", name="Other member's list")
+        record = EventRecord.objects.create(
+            event_list=group, event=self.event, event_title=self.event.title, date=timezone.localdate(self.start)
+        )
+        group.events.add(self.event)
+        target = self.path + "delete/"
+        self.client.force_login(self.other)
+        self.assertEqual(self.client.post(target).status_code, 404)
+        self.client.force_login(self.user)
+        self.assertEqual(self.client.get(target).status_code, 405)
+        self.assertEqual(self.client.post(target).status_code, 302)
+        self.assertFalse(Event.objects.filter(pk=self.event.pk).exists())
+        record.refresh_from_db()
+        self.assertIsNone(record.event_id)
+        self.assertEqual(record.event_title, self.event.title)
+
+    def test_marking_attended_reuses_existing_event_in_wallet_and_calendar(self):
+        plan_url = self.path + "plan/"
+        calendar = "/tixtar/api/calendar/"
+        wallet = "/tixtar/api/wallet/"
+        day = timezone.localdate(self.start)
+        self.assertTrue(self.client.post(plan_url, {"status": "seen"}).json()["added_to_schedule"])
+        self.assertEqual(self.client.get(wallet, {"mode": "attended"}).json()["total"], 1)
+        self.assertEqual(self.client.get(calendar, {"scope": "mine", "day": day}).json()["total"], 1)
+        group = EventList.objects.create(owner=self.user, code="already-seen", name="My record")
+        record = EventRecord.objects.create(event_list=group, event=self.event, event_title="Live", date=day)
+        for _ in range(2):
+            self.assertEqual(self.client.post(plan_url, {"status": "seen"}).status_code, 200)
+        self.assertEqual(Plan.objects.filter(owner=self.user, event=self.event).count(), 1)
+        self.assertEqual(group.records.count(), 1)
+        self.assertEqual(self.client.get(wallet, {"mode": "all"}).json()["total"], 1)
+        self.assertEqual(self.client.get(wallet, {"mode": "upcoming"}).json()["total"], 0)
+        self.assertEqual(self.client.get(calendar, {"scope": "mine", "day": day}).json()["total"], 1)
+        self.client.post(f"/tixtar/wallet/record/{record.pk}/visibility/", {"action": "remove"})
+        self.client.post(plan_url, {"status": "seen"})
+        self.assertEqual(self.client.get(wallet, {"mode": "all"}).json()["total"], 1)
+        self.assertEqual(self.client.get(calendar, {"scope": "mine", "day": day}).json()["total"], 1)

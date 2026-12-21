@@ -7,9 +7,7 @@
 max-w-4xl
 {% endblock %}
 {% block tixtar_content %}
-{% if messages %}
-<div class="mb-4 space-y-2">{% for message in messages %}<p role="status" class="rounded-xl border border-blue-200 bg-blue-50 px-4 py-2 text-sm font-medium text-blue-900">{{ message }}</p>{% endfor %}</div>
-{% endif %}
+{% include "core/flash_messages.html" %}
 {% include "tixtar/partials/list_cover.html" %}
 <header class="paper-card rounded-3xl p-6 sm:p-10 mb-8 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
   <div>
@@ -17,11 +15,12 @@ max-w-4xl
     <h1 class="mt-2 text-3xl font-black text-stone-900">{{ event_list.name }}</h1>
     <p class="mt-2 text-xs text-stone-500">擁有者：{{ event_list.owner.username }} ｜ 建立於：{{ event_list.created_at|date:"Y-m-d H:i" }}</p>
   </div>
+  {% if user.is_authenticated and event_list.owner_id == user.pk %}
   <div class="flex flex-wrap items-center gap-2">
     <a href="{% url 'tixtar:list-edit' event_list.pk %}" class="inline-flex items-center rounded-xl bg-stone-800 px-4 py-2.5 text-xs font-bold text-white shadow-sm transition hover:bg-stone-700">
       ✏️ 編輯清單內容
     </a>
-    <details class="inline-block">
+    <details class="inline-block" id="delete-list">
       <summary class="cursor-pointer rounded-xl border border-red-200 bg-red-50 px-4 py-2.5 text-xs font-bold text-red-700 hover:bg-red-100">刪除清單</summary>
       <form method="post" action="{% url 'tixtar:list-delete' event_list.pk %}" class="mt-2 rounded-xl border border-red-200 bg-white p-3 text-xs shadow-sm">
         {% csrf_token %}
@@ -30,6 +29,7 @@ max-w-4xl
       </form>
     </details>
   </div>
+  {% endif %}
 </header>
 
 <section class="space-y-4">

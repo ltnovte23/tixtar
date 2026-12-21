@@ -101,7 +101,7 @@ def cards(items, user):
     plan = Plan.objects.filter(owner=user, event_id=OuterRef("pk"))
     return items.annotate(
         saved=Exists(plan.filter(favorite=True)),
-        progress=Subquery(plan.values("status")[:1]),
+        progress=Subquery(plan.filter(calendar_hidden=False).values("status")[:1]),
         has_custom_poster=Exists(plan.exclude(poster_key="")),
     )
 
@@ -141,14 +141,14 @@ def overview(user):
     records = EventRecord.objects.filter(event_list__owner=user)
     visible = Event.visible(user)
     plans = Plan.objects.filter(owner=user,event__in=visible)
-    going = visible.filter(Q(plans__owner=user,plans__status__in=["paid","ticket"]) |
-                           Q(eventrecord__event_list__owner=user)).exclude(
+    going = visible.filter(Q(pk__in=plans.filter(status__in=["paid","ticket"], calendar_hidden=False).values("event_id")) |
+                           Q(pk__in=records.filter(calendar_hidden=False).values("event_id"))).exclude(
                                finished()).exclude(state="cancelled").exclude(
-                               pk__in=plans.filter(status="miss").values("event")).distinct()
+                               pk__in=plans.filter(status__in=["miss","seen"]).values("event")).distinct()
     seen = records.filter(date__lte=today).exclude(event__in=plans.filter(status="miss").values("event"))
     return {
         "next_show": going.filter(event_date__gte=timezone.now()).order_by("event_date","pk").first(),
-        "upcoming_count": going.count()+records.filter(event=None,date__gte=today).count(),
+        "upcoming_count": going.count()+records.filter(event=None,date__gte=today,calendar_hidden=False).count(),
         "seen_count": seen.count()+plans.filter(status="seen").exclude(event__in=seen.exclude(event=None).values("event")).count(),
         "saved_count": plans.filter(favorite=True).count(),
         "following_count": user.following.count(),

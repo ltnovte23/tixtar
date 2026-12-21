@@ -5,7 +5,7 @@
 {% block tixtar_content %}
 <div class="hub">
 <a class="back" href="{% url 'tixtar:list-list' %}">← 我的行程</a>
-{% for message in messages %}<p role="status">{{ message }}</p>{% endfor %}
+{% include "core/flash_messages.html" %}
 <form class="filters"><input name="year" type="number" value="{{ year }}" min="1900" max="9998" aria-label="年份"><button class="action">切換年份</button></form>
 <div class="recap" id="recap" data-year="{{ year }}">
 <small>TIXTAR　/　{{ year }} RECAP</small><h1>我的年度演出回顧</h1>

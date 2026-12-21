@@ -14,7 +14,7 @@
         <small>{{ ticket.genre|default:"現場演出" }} · {{ ticket.attendance }}</small>
         <h3 title="{{ ticket.label }}">{{ ticket.label }}</h3>
         {% if ticket.act %}<p class="stub-artist">{{ ticket.act }}</p>{% endif %}
-        <p class="stub-meta">{{ ticket.day|date:"Y/m/d" }} · {{ ticket.place|default:"場地待定" }}</p>
+        <p class="stub-meta">{{ ticket.day|date:"Y/m/d"|default:"日期待定" }} · {{ ticket.place|default:"場地待定" }}</p>
       </div>
       <div class="stub-side"><span>ADMIT ONE</span><strong>{% if ticket.code %}TX{% else %}TR{% endif %}-{{ number }}</strong></div>
     </a>

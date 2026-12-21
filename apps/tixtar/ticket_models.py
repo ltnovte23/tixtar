@@ -7,6 +7,7 @@ class TicketListing(models.Model):
     class Kind(models.TextChoices):
         TRANSFER = "transfer", "原價讓票"
         EXCHANGE = "exchange", "換票"
+        WANTED = "wanted", "求票"
 
     class Handoff(models.TextChoices):
         OFFICIAL = "official", "官方轉票"
@@ -16,20 +17,22 @@ class TicketListing(models.Model):
 
     owner = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
     kind = models.CharField("刊登類型", max_length=10, choices=Kind.choices)
-    title = models.CharField("節目名稱", max_length=160)
-    show_date = models.DateField("場次日期")
-    area = models.CharField("票區／座位區域", max_length=80)
+    title = models.CharField("節目名稱", max_length=200)
+    venue = models.CharField("地點", max_length=100, blank=True)
+    show_date = models.DateField("日期")
+    area = models.CharField("區域", max_length=80)
     quantity = models.PositiveSmallIntegerField(
-        "張數", validators=[MinValueValidator(1)]
+        "數量", validators=[MinValueValidator(1)]
     )
-    face_price = models.PositiveIntegerField("每張票面原價（NT$）")
+    face_price = models.PositiveIntegerField("價錢（每張 NT$）")
     platform = models.CharField("售票平台", max_length=80, blank=True)
-    handoff = models.CharField("交付方式", max_length=12, choices=Handoff.choices)
+    handoff = models.CharField("交易方式", max_length=12, choices=Handoff.choices)
     adjacent = models.BooleanField("連號", default=False)
     named_ticket = models.BooleanField("實名制", default=False)
     wanted = models.CharField("想交換的場次、票區與張數", max_length=240, blank=True)
     notes = models.TextField("補充說明", max_length=600, blank=True)
     closed_at = models.DateTimeField(null=True, blank=True)
+    deleted_at = models.DateTimeField(null=True, blank=True, editable=False)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
@@ -38,10 +41,16 @@ class TicketListing(models.Model):
         ]
 
     @property
+    def closed_label(self):
+        return {self.Kind.TRANSFER: "已售出", self.Kind.EXCHANGE: "已換出", self.Kind.WANTED: "已徵到"}[self.kind]
+
+    @property
     def status_label(self):
+        if self.deleted_at:
+            return "已刪除刊登"
         if self.closed_at:
-            return "已售出" if self.kind == self.Kind.TRANSFER else "已換出"
-        return "開放讓票" if self.kind == self.Kind.TRANSFER else "開放換票"
+            return self.closed_label
+        return {self.Kind.TRANSFER: "開放讓票", self.Kind.EXCHANGE: "開放換票", self.Kind.WANTED: "求票中"}[self.kind]
 
 
 class TicketConversation(models.Model):

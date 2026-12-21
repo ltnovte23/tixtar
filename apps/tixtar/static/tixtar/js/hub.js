@@ -37,7 +37,7 @@
       document.querySelector('[data-panel="wallet"]')?.dispatchEvent(new Event("refresh"));
       document.querySelector('[data-panel="calendar"]')?.dispatchEvent(new Event("refresh"));
       if (star) document.querySelector('[data-panel="saved"]')?.dispatchEvent(new Event("refresh"));
-      status.textContent="已儲存";
+      status.textContent=data.added_to_schedule ? "已加入票夾與我的行事曆。" : "已儲存";
     } catch(e) {
       if (!star) control.value = [...control.options].find(o=>o.defaultSelected)?.value || "";
       status.textContent = e.message.includes("請") ? e.message : "無法連線，請重試。";

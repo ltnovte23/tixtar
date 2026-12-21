@@ -41,20 +41,33 @@ def schedule(user):
     ).exclude(state="cancelled")
 
 
-@require_POST
 @transaction.atomic
+def set_personal_visibility(user, kind, pk, *, hidden):
+    owned_records = records(user)
+    event_id = pk
+    if kind == "record":
+        record = get_object_or_404(owned_records, pk=pk)
+        event_id = record.event_id
+        if event_id is None:
+            owned_records.filter(pk=pk).update(calendar_hidden=hidden, wallet_hidden=hidden)
+            return
+    elif kind not in ("show", "sale"):
+        raise Http404
+
+    flags = {"calendar_hidden": hidden, "wallet_hidden": hidden}
+    plan_updates = {**flags, "alerts": [], "custom": None} if hidden else flags
+    changed = Plan.objects.filter(owner=user, event_id=event_id).update(**plan_updates)
+    changed += owned_records.filter(event_id=event_id).update(**flags)
+    if not changed:
+        raise Http404
+    transaction.on_commit(lambda: cache_call("delete_many", [f"user:{user.pk}"]))
+
+
+@require_POST
 def remove_calendar(request, kind, pk):
     if not request.user.is_authenticated:
         return JsonResponse({}, status=401)
-    if kind == "record":
-        changed = records(request.user).filter(pk=pk).update(calendar_hidden=True)
-    elif kind in ("show", "sale"):
-        changed = Plan.objects.filter(owner=request.user, event_id=pk).update(calendar_hidden=True)
-        changed += records(request.user).filter(event_id=pk).update(calendar_hidden=True)
-    else:
-        raise Http404
-    if not changed:
-        raise Http404
+    set_personal_visibility(request.user, kind, pk, hidden=True)
     return JsonResponse({"removed": True})
 
 
@@ -77,7 +90,7 @@ def detail(request, pk):
     plan = Plan(owner=None, event=event)
     if request.user.is_authenticated:
         plan = plans(request.user).filter(event=event).first() or Plan(owner=request.user, event=event)
-    event.saved, event.progress = plan.favorite, plan.status
+    event.saved, event.progress = plan.favorite, "" if plan.calendar_hidden else plan.status
     event.has_custom_poster = bool(plan.poster_key)
     form = ReminderForm(initial={"alerts": plan.alerts, "custom": plan.custom})
     if request.method == "POST":
@@ -158,11 +171,16 @@ def change_plan(request, pk):
         plan.favorite = favorite == "1"
     if status is not None:
         plan.status = status
-        plan.calendar_hidden = False
+        if status == "seen":
+            plan.calendar_hidden = plan.wallet_hidden = False
+            records(request.user).filter(
+                Q(calendar_hidden=True) | Q(wallet_hidden=True), event=event
+            ).update(calendar_hidden=False, wallet_hidden=False)
     plan.save()
     user_scope = f"user:{request.user.pk}"
     transaction.on_commit(lambda: cache_call("delete_many", [user_scope]))
     return JsonResponse({"favorite":plan.favorite,"status":plan.status,
+                         "added_to_schedule": status == "seen" and bool(event.event_date) and event.state != "cancelled",
                          "count":plans(request.user).filter(favorite=True).count()})
 
 
@@ -474,9 +492,7 @@ def upcoming_record(user):
     from .discovery import finished
     today = timezone.localdate()
     seen = Plan.objects.filter(owner=user, status="seen").values("event_id")
-    return Q(date__gt=today) | (
-        Q(date=today, event__in=Event.visible(user).exclude(finished())) & ~Q(event_id__in=seen)
-    )
+    return (Q(date__gt=today) | Q(date=today, event__in=Event.visible(user).exclude(finished()))) & ~Q(event_id__in=seen)
 
 
 def ticket_stubs(user, keyword="", *, year=None, upcoming=False, focus=0, hidden=False):
@@ -517,9 +533,8 @@ def _ticket_parts(user, keyword, year, upcoming, focus, hidden, missed=False):
             shows = shows.filter(plans__owner=user, plans__status__in=["paid", "ticket"]).exclude(
                 finished()).exclude(state="cancelled")
         else:
-            entries = entries.exclude(later).filter(date__lte=today)
-            shows = shows.filter(plans__owner=user, plans__status="seen",
-                                 event_date__date__lte=today).exclude(state="cancelled")
+            entries = entries.exclude(later)
+            shows = visible.filter(plans__owner=user, plans__status="seen").exclude(state="cancelled")
 
     first = entries.exclude(event=None).values("event_id", "date").annotate(first=Min("pk")).values("first")
     rows = entries.filter(Q(event=None) | Q(pk__in=first))

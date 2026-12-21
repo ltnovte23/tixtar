@@ -1,0 +1,10 @@
+{% if messages %}
+<div class="flash-messages">
+  {% for message in messages %}
+  <div class="flash-message paper-card"{% if message.level < 30 %} data-flash-auto-dismiss{% endif %}>
+    <p role="{% if message.level >= 40 %}alert{% else %}status{% endif %}">{{ message }}</p>
+    <button type="button" data-flash-dismiss aria-label="關閉通知" hidden>關閉</button>
+  </div>
+  {% endfor %}
+</div>
+{% endif %}

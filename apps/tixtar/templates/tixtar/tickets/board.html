@@ -2,11 +2,12 @@
 {% block title %}票券交流｜Tixtar{% endblock %}
 {% block width %}max-w-6xl{% endblock %}
 {% block tixtar_content %}
+{% include "core/flash_messages.html" %}
 <section class="space-y-6">
   <div class="flex flex-wrap items-end justify-between gap-4">
     <div>
       <h1 class="text-3xl font-black">票券交流</h1>
-      <p class="mt-2 text-sm">按場次找原價讓票或換票，確認主辦方允許轉讓後，再與對方聯絡。</p>
+      <p class="mt-2 text-sm">按場次瀏覽原價讓票、換票與求票，聯絡前請先確認主辦方的轉讓規則。</p>
     </div>
     <nav class="flex flex-wrap gap-2" aria-label="票券交流功能">
       <a class="ticket-link" href="{% url 'tixtar:ticket-inbox' %}">我的對話</a>
@@ -14,9 +15,12 @@
     </nav>
   </div>
   <form id="tickets-search" class="ticket-search paper-card rounded-2xl p-4">
-    <label>搜尋節目、票區或平台 <input name="q" type="search" maxlength="160"></label>
+    <label>搜尋節目、地點或區域 <input name="q" type="search" maxlength="200"></label>
     <label>類型
-      <select name="kind"><option value="">全部類型</option><option value="transfer">原價讓票</option><option value="exchange">換票</option></select>
+      <select name="kind">
+        <option value="">全部類型</option>
+        {% for value, label in ticket_kinds %}<option value="{{ value }}">{{ label }}</option>{% endfor %}
+      </select>
     </label>
     <label>狀態
       <select name="status"><option value="open">交易中</option><option value="closed">已結束</option><option value="all">全部狀態</option></select>
