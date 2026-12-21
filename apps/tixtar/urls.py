@@ -1,11 +1,16 @@
 from django.urls import path
 from django.views.decorators.cache import never_cache
-from . import views, hub, tickets
+from . import views, hub, tickets, cron
 from .photos import portrait
 
 app_name = 'tixtar'
 
 urlpatterns = [
+    path(
+        "api/internal/reminders/",
+        cron.run_reminders,
+        name="run-reminders",
+    ),
     path("tickets/", tickets.board, name="ticket-board"),
     path("tickets/new/", tickets.create, name="ticket-create"),
     path("tickets/inbox/", tickets.inbox, name="ticket-inbox"),
