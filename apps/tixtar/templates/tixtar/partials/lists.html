@@ -24,7 +24,7 @@
     </article>
   {% empty %}
     <div class="rounded-2xl border border-dashed border-stone-300 bg-white/40 px-6 py-10 text-center">
-      <p class="font-bold text-stone-600">{% if keyword %}找不到符合「{{ keyword }}」的清單，請換個關鍵字。{% else %}{% if section == "public-lists" %}目前還沒有公開清單。{% else %}目前還沒有任何追星行程清單。{% endif %}{% endif %}</p>
+      <p class="font-bold text-stone-600">{% if keyword %}找不到符合「{{ keyword }}」的清單，請換個關鍵字。{% elif section == "public-lists" %}目前還沒有公開清單。{% elif section == "saved-lists" %}<a href="{% url 'tixtar:explore' %}#public-lists">到探索頁收藏公開清單</a>{% else %}目前還沒有任何追星行程清單。{% endif %}</p>
     </div>
   {% endfor %}
 </div>

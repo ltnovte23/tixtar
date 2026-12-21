@@ -2,8 +2,11 @@ import json
 from functools import lru_cache
 from pathlib import Path
 
+from botocore.exceptions import BotoCoreError, ClientError
+from django.conf import settings
 from django.core.files.storage import storages
 from django.http import FileResponse, Http404
+from django.shortcuts import redirect
 from django.views.decorators.http import require_GET
 
 
@@ -27,7 +30,17 @@ def portrait(request, identifier):
     try:
         image = storages["local_uploads"].open(f"posters/{identifier}.jpg")
     except FileNotFoundError:
-        raise Http404
-    response = FileResponse(image, content_type="image/jpeg")
-    response["Cache-Control"] = "public, max-age=86400"
+        if not settings.R2_ENABLED:
+            raise Http404
+        try:
+            url = storages["user_uploads"].url(
+                f"artist-avatars/{identifier}.webp", expire=86400,
+                parameters={"ResponseCacheControl": "public, max-age=86400"},
+            )
+        except (BotoCoreError, ClientError, OSError):
+            raise Http404
+        response = redirect(url)
+    else:
+        response = FileResponse(image, content_type="image/jpeg")
+    response["Cache-Control"] = "public, max-age=3600"
     return response

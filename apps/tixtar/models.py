@@ -219,6 +219,25 @@ class Follow(models.Model):
         constraints = [models.UniqueConstraint(fields=["owner","person"], name="unique_follow")]
 
 
+class ListFollow(models.Model):
+    owner = models.ForeignKey(User, on_delete=models.CASCADE)
+    event_list = models.ForeignKey(EventList, on_delete=models.CASCADE, related_name="subscriptions")
+    notify = models.BooleanField(default=False)
+    since = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["owner", "event_list"], name="unique_list_follow")]
+
+
+class ListEventAddition(models.Model):
+    event_list = models.ForeignKey(EventList, on_delete=models.CASCADE, related_name="additions")
+    event = models.ForeignKey(Event, on_delete=models.CASCADE)
+    added_at = models.DateTimeField(db_index=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["event_list", "event"], name="unique_list_addition")]
+
+
 class Plan(models.Model):
     calendar_hidden = models.BooleanField(default=False, editable=False)
     wallet_hidden = models.BooleanField(default=False, editable=False)

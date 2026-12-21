@@ -57,7 +57,7 @@ function setupPanel(panel) {
   const nav = find("nav");
   const prev = find("[data-prev]");
   const next = find("[data-next]");
-  let controller;
+  let controller, viewport;
 
   results.addEventListener("error", event => {
     const image = event.target;
@@ -68,6 +68,7 @@ function setupPanel(panel) {
   }, true);
 
   async function load(page, keyword, focus = false) {
+    viewport?.disconnect();
     panel.hidden = false;
     controller?.abort();
     const current = new AbortController();
@@ -145,6 +146,10 @@ function setupPanel(panel) {
       if (controller === current) {
         loading.hidden = true;
         results.setAttribute("aria-busy", "false");
+        if (!panel.hasAttribute("data-overview-ready")) {
+          panel.setAttribute("data-overview-ready", "");
+          panel.dispatchEvent(new Event("overviewReady"));
+        }
       }
     }
   }
@@ -204,7 +209,23 @@ function setupPanel(panel) {
     return;
   }
   if (search?.dataset.lazy && !params.has(queryKey)) return;
-  load(params.get(pageKey) || 1, search ? params.get(queryKey) || "" : "");
+  const initialLoad = () => load(params.get(pageKey) || 1, search ? params.get(queryKey) || "" : "");
+  if (panel.hasAttribute("data-defer-in-view") && "IntersectionObserver" in window &&
+      !params.has(queryKey) && !params.has(pageKey)) {
+    viewport = new IntersectionObserver(entries => {
+      if (entries.some(entry => entry.isIntersecting)) initialLoad();
+    }, {rootMargin: "240px"});
+    const first = document.querySelector('#explore [data-panel="upcoming"]');
+    if (first && !first.hasAttribute("data-overview-ready")) {
+      first.addEventListener("overviewReady", () => {
+        if (!controller) viewport.observe(panel);
+      }, {once:true});
+    } else {
+      viewport.observe(panel);
+    }
+  } else {
+    initialLoad();
+  }
 }
 
 const exploreLink = document.querySelector("[data-explore-url]");

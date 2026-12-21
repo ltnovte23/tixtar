@@ -1,4 +1,4 @@
-<div {% if lazy %}hidden{% endif %} data-panel="{{ key }}" data-url="{{ endpoint }}" data-label="{{ label }}" class="space-y-4">
+<div {% if lazy %}hidden{% endif %}{% if defer_in_view %} data-defer-in-view{% endif %} data-panel="{{ key }}" data-url="{{ endpoint }}" data-label="{{ label }}" class="space-y-4">
   <div role="status" tabindex="-1" class="text-sm text-stone-600"></div>
   <noscript>請啟用 JavaScript 以載入{{ label }}。</noscript>
   <div data-loading class="paper-card rounded-2xl p-6 motion-safe:animate-pulse" aria-hidden="true">

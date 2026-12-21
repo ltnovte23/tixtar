@@ -1,4 +1,9 @@
 {% include "tixtar/partials/collection.html" with mode="saved" title="我的收藏" params="?mode=saved" %}
+{% url 'tixtar:saved-lists' as saved_lists %}
+<section class="hub-section" id="saved-lists"><h2>我收藏的活動清單</h2>
+<form class="filters" id="saved-lists-search"><input name="q" type="search" aria-label="搜尋已收藏清單" placeholder="搜尋清單名稱"><button class="action">搜尋</button></form>
+{% include "tixtar/partials/panel.html" with key="saved-lists" label="收藏的清單" endpoint=saved_lists defer_in_view=True %}
+</section>
 {% url 'tixtar:people' as people %}
 <section class="hub-section" id="following"><h2>我的追蹤</h2>
 {% include "tixtar/partials/panel.html" with key="following" label="追蹤" endpoint=people|add:"?mode=following" %}

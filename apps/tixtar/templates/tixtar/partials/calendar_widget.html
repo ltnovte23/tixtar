@@ -16,5 +16,5 @@
 <p role="status" id="calendar-feedback"></p>
 {% include "tixtar/partials/panel.html" with key="calendar" label="行程與開賣" endpoint=cal_url|add:"?scope=mine" %}
 {% else %}
-{% include "tixtar/partials/panel.html" with key="public-calendar" label="公開活動與開賣" endpoint=cal_url %}
+  {% include "tixtar/partials/panel.html" with key="public-calendar" label="公開活動與開賣" endpoint=cal_url defer_in_view=True %}
 {% endif %}

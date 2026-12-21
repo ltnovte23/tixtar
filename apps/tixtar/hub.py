@@ -12,7 +12,7 @@ from django.http import Http404, HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.views.decorators.cache import never_cache
-from django.views.decorators.http import require_POST
+from django.views.decorators.http import require_http_methods, require_POST
 
 from .forms import EventRecordForm, ReminderForm
 from .models import DirectoryName, Event, EventRecord, Follow, Plan, Preferences, Report, ShowPhoto
@@ -253,15 +253,29 @@ def update_poster(request, *, event=None, record=None):
     return None
 
 
-@login_required
+def configure_follow(model, notify, **subscription):
+    follow, created = model.objects.get_or_create(**subscription, defaults={"notify": notify})
+    if not created and follow.notify != notify:
+        follow.notify = notify
+        follow.since = timezone.now()
+        follow.save(update_fields=["notify", "since"])
+
+
+@never_cache
+@require_http_methods(["GET", "POST"])
 def profile(request, pk):
     person = get_object_or_404(DirectoryName,pk=pk,kind__in=("artist","organizer"))
+    if not request.user.is_authenticated:
+        if request.method == "POST":
+            from django.contrib.auth.views import redirect_to_login
+            return redirect_to_login(request.get_full_path())
+        return render(request, "tixtar/profile.html", {"person": person})
     following = Follow.objects.filter(person=person,owner=request.user)
     if request.method == "POST":
         if "remove" in request.POST:
             following.delete()
         else:
-            Follow.objects.update_or_create(person=person,owner=request.user,defaults={"notify":"notify" in request.POST})
+            configure_follow(Follow, "notify" in request.POST, person=person, owner=request.user)
         return redirect("tixtar:profile",pk=pk)
     return render(request,"tixtar/profile.html",{"person":person,"follow":following.first()})
 

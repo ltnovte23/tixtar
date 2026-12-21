@@ -22,7 +22,7 @@ max-w-6xl
     {% include "tixtar/partials/filters.html" %}
   </form>
   {% url 'tixtar:public-events' as endpoint %}
-  <div class="hub-links"><a href="#public-lists">公開清單</a><a href="#public-calendar">公開行事曆</a>{% if user.is_authenticated %}<a href="#popular">熱門演出</a><a href="#sales">即將開賣</a><a href="#directory">藝人與主辦方</a>{% endif %}</div>
+  <div class="hub-links"><a href="#public-lists">公開清單</a><a href="#public-calendar">公開行事曆</a><a href="#directory">藝人與主辦方</a>{% if user.is_authenticated %}<a href="#popular">熱門演出</a><a href="#sales">即將開賣</a>{% endif %}</div>
   <div class="flex justify-between items-center gap-2 text-sm text-stone-600">
     <span>全部公開活動 · 依演出時間自動分類</span>
     <a class="text-blue-700 whitespace-nowrap" href="#past">跳至已結束 ↓</a>
@@ -34,30 +34,28 @@ max-w-6xl
   </section>
   <section class="space-y-3 pt-6 border-t scroll-mt-24" id="past">
     <h3 class="text-lg font-bold text-stone-700">已結束</h3>
-    {% include "tixtar/partials/panel.html" with key="past" label="已結束" endpoint=endpoint|add:"?period=past" %}
+    {% include "tixtar/partials/panel.html" with key="past" label="已結束" endpoint=endpoint|add:"?period=past" defer_in_view=True %}
   </section>
   <section class="space-y-3 pt-6 border-t" id="undated">
     <h3 class="text-lg font-bold text-stone-700">日期待定</h3>
-    {% include "tixtar/partials/panel.html" with key="undated" label="日期待定" endpoint=endpoint|add:"?period=undated" %}
+    {% include "tixtar/partials/panel.html" with key="undated" label="日期待定" endpoint=endpoint|add:"?period=undated" defer_in_view=True %}
   </section>
 </section>
 {% if user.is_authenticated %}
-{% include "tixtar/partials/collection.html" with mode="popular" title="熱門演出" params="?mode=popular" %}
-{% include "tixtar/partials/collection.html" with mode="sales" title="即將開賣" params="?mode=sales" %}
+{% include "tixtar/partials/collection.html" with mode="popular" title="熱門演出" params="?mode=popular" defer_in_view=True %}
+{% include "tixtar/partials/collection.html" with mode="sales" title="即將開賣" params="?mode=sales" defer_in_view=True %}
 {% endif %}
 {% include "tixtar/partials/explore_calendar.html" %}
-{% if user.is_authenticated %}
 {% url 'tixtar:people' as people %}
 <section class="hub-section" id="directory"><h2>藝人與主辦方</h2>
 <form class="filters" id="directory-search"><input name="q" type="search" aria-label="名稱或別名" placeholder="名稱或別名"><button class="action">搜尋</button></form>
-{% include "tixtar/partials/panel.html" with key="directory" label="藝人與主辦方" endpoint=people %}
+{% include "tixtar/partials/panel.html" with key="directory" label="藝人與主辦方" endpoint=people defer_in_view=True %}
 </section>
-{% endif %}
 <section class="hub-section" id="public-lists">
   <h2>公開活動清單</h2>
   <form class="filters" id="public-lists-search"><input type="search" name="q" aria-label="搜尋公開清單" placeholder="搜尋清單名稱"><button class="action">搜尋</button></form>
   {% url 'tixtar:public-lists' as public_lists %}
-  {% include "tixtar/partials/panel.html" with key="public-lists" endpoint=public_lists label="公開清單" %}
+  {% include "tixtar/partials/panel.html" with key="public-lists" endpoint=public_lists label="公開清單" defer_in_view=True %}
 </section>
 {% endblock %}
 

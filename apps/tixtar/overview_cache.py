@@ -4,11 +4,12 @@ from uuid import uuid4
 
 from django.core.cache import caches
 from django.db import transaction
-from django.db.models.signals import post_delete, post_save, pre_save
+from django.db.models.signals import m2m_changed, post_delete, post_save, pre_save
 from django.dispatch import receiver
+from django.utils import timezone
 from redis.exceptions import RedisError
 
-from .models import Event, EventList
+from .models import Event, EventList, ListEventAddition
 
 logger = logging.getLogger(__name__)
 
@@ -61,3 +62,19 @@ def remove_record_poster(sender, instance, using, **kwargs):
     from apps.core.files import delete_stored_file
     if instance.poster_key:
         transaction.on_commit(lambda: delete_stored_file(instance.poster_key, instance.poster_on_r2), using=using)
+
+
+@receiver(m2m_changed, sender=EventList.events.through)
+def track_list_additions(sender, instance, action, reverse, pk_set, using, **kwargs):
+    if action != "post_add" or not pk_set:
+        return
+    now = timezone.now()
+    entries = [
+        ListEventAddition(event_list_id=pk if reverse else instance.pk,
+                          event_id=instance.pk if reverse else pk, added_at=now)
+        for pk in pk_set
+    ]
+    ListEventAddition.objects.using(using).bulk_create(
+        entries, update_conflicts=True, update_fields=["added_at"],
+        unique_fields=["event_list", "event"],
+    )

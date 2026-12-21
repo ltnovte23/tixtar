@@ -4,7 +4,7 @@
 {% block title %}{{ person.name }}｜Tixtar{% endblock %}
 {% block tixtar_content %}
 <div class="hub">
-<a class="back" href="{% url 'tixtar:list-list' %}">← 我的行程</a>
+<a class="back" href="{% url 'tixtar:explore' %}#directory">← 藝人與主辦方</a>
 {% include "core/flash_messages.html" %}
 <section class="surface">
 <div class="artist-row artist-profile">
@@ -16,13 +16,18 @@
 {% photo_credit person.portrait %}
 {% if person.fans %}<p>粉絲名稱　{{ person.fans }}</p>{% endif %}
 <div class="hub-links">{% if person.website %}<a href="{{ person.website }}">官網 ↗</a>{% endif %}{% if person.instagram %}<a href="{{ person.instagram }}">Instagram ↗</a>{% endif %}</div>
-<form method="post">{% csrf_token %}<label><input type="checkbox" name="notify" {% if follow.notify %}checked{% endif %}> 新演出寄信通知</label>
+{% if user.is_authenticated %}
+<form method="post">{% csrf_token %}<label><input type="checkbox" name="notify" {% if follow.notify %}checked{% endif %}> 新公開演出寄信通知</label>
 <button class="action">{% if follow %}更新訂閱{% else %}＋ 追蹤{% endif %}</button>
-{% if follow %}<button name="remove" class="back">取消追蹤</button>{% endif %}</form></section>
+{% if follow %}<button name="remove" class="back">取消追蹤</button>{% endif %}</form>
+<small>提醒會寄到已驗證的主要信箱。</small>
+{% else %}
+<a class="back" href="{% url 'account_login' %}?next={{ request.path|urlencode }}">登入追蹤</a>
+{% endif %}</section>
 {% with pid=person.pk|stringformat:"s" %}
 {% include "tixtar/partials/collection.html" with title="即將演出" mode="future" params="?mode=future&id="|add:pid %}
 {% include "tixtar/partials/collection.html" with title="歷史演出" mode="history" params="?mode=history&id="|add:pid %}
-{% include "tixtar/partials/collection.html" with title="我參加過的演出" mode="attended" params="?mode=attended&id="|add:pid %}
+{% if user.is_authenticated %}{% include "tixtar/partials/collection.html" with title="我參加過的演出" mode="attended" params="?mode=attended&id="|add:pid %}{% endif %}
 {% endwith %}
 </div>
 {% endblock %}

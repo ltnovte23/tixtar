@@ -4,11 +4,15 @@ import logging
 
 from allauth.account.models import EmailAddress
 from celery import shared_task
+from django.conf import settings
+from django.contrib.auth import get_user_model
 from django.core.mail import send_mail
-from django.db.models import Q
+from django.db.models import F
+from django.urls import reverse
 from django.utils import timezone
 
-from .models import Delivery, Follow, Plan, Preferences
+from .discovery import finished
+from .models import Delivery, Event, Follow, ListEventAddition, Plan, Preferences
 
 logger = logging.getLogger(__name__)
 
@@ -32,6 +36,39 @@ def deliver(user, token, title, text):
 
 def readable(value):
     return timezone.localtime(value).strftime("%Y/%m/%d %H:%M") if value else "待定"
+
+
+def notify_followers(now):
+    since = now - timedelta(days=1)
+    public = Event.objects.filter(is_public=True, removed=False).exclude(finished()).exclude(state="cancelled")
+    follows = Follow.objects.filter(notify=True, person__shows__in=public.filter(created_at__gte=since)).distinct()
+    for follow in follows.select_related("owner", "person").iterator():
+        for event in public.filter(people=follow.person, created_at__gte=max(follow.since, since)):
+            announce(follow.owner, event, follow.person.name)
+
+    additions = ListEventAddition.objects.filter(
+        added_at__gte=since, event__in=public, event_list__is_public=True,
+        event_list__events=F("event_id"), event_list__subscriptions__notify=True,
+        event_list__subscriptions__since__lte=F("added_at"),
+    ).values_list("pk", "event_list__subscriptions__owner_id")
+    eligible = {}
+    for addition_id, owner_id in additions.iterator():
+        eligible.setdefault(addition_id, set()).add(owner_id)
+    if not eligible:
+        return
+    owners = get_user_model().objects.in_bulk({owner for values in eligible.values() for owner in values})
+    for addition in ListEventAddition.objects.filter(pk__in=eligible).select_related("event", "event_list"):
+        for owner_id in eligible[addition.pk]:
+            owner = owners.get(owner_id)
+            if owner:
+                announce(owner, addition.event, addition.event_list.name)
+
+
+def announce(user, event, source):
+    url = reverse("tixtar:detail", args=[event.pk])
+    link = settings.ACCOUNT_EMAIL_ORIGIN.rstrip("/") + url
+    deliver(user, f"new:{event.pk}", "收藏與追蹤有新演出",
+            f"{source}\n{event.title}\n{readable(event.event_date)}　{event.venue}\n{link}")
 
 
 @shared_task
@@ -65,9 +102,7 @@ def dispatch_reminders():
         for key, due, title in reminders:
             if max(recent,plan.updated) <= due <= now:
                 deliver(plan.owner,f"{event.pk}:{key}:{due.isoformat()}",title,text)
-    for follow in Follow.objects.filter(notify=True,person__shows__created_at__gte=recent).distinct().select_related("owner","person"):
-        for event in follow.person.shows.filter(is_public=True,removed=False,created_at__gte=max(follow.since,recent)):
-            deliver(follow.owner,f"new:{event.pk}","追蹤對象有新演出",event.title+"　"+readable(event.event_date))
+    notify_followers(now)
     if local.weekday()==0 and local.hour==9:
         for pref in Preferences.objects.filter(weekly=True).select_related("owner"):
             shows = schedule(pref.owner).filter(event_date__range=(now,now+timedelta(days=7))).order_by("event_date","pk")

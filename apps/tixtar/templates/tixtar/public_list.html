@@ -6,6 +6,7 @@
 <a class="back" href="{% url 'tixtar:explore' %}#public-lists">← 公開清單</a>
 {% include "tixtar/partials/list_cover.html" %}
 <h1 class="text-3xl font-black my-6">{{ event_list.name }}</h1>
+{% include "tixtar/partials/list_follow.html" %}
 <form class="filters" id="list-shows-search"><input type="search" name="q" placeholder="搜尋清單內的活動" aria-label="搜尋清單內的活動"><button class="action">搜尋</button></form>
 {% url 'tixtar:list-shows' as shows %}
 {% with lid=event_list.pk|stringformat:"s" %}

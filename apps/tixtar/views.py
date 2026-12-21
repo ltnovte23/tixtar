@@ -23,7 +23,7 @@ from django.urls import Resolver404, resolve, reverse, reverse_lazy
 from django.views.generic import TemplateView, DetailView, CreateView, UpdateView
 from django.contrib.auth.mixins import LoginRequiredMixin
 
-from .models import DirectoryName, SupportGroup, Event, EventList, EventRecord, ShowPhoto
+from .models import DirectoryName, SupportGroup, Event, EventList, EventRecord, ListFollow, ShowPhoto
 from apps.core.files import delete_stored_file, save_photo
 from . import discovery, hub
 from .models import Plan
@@ -87,12 +87,14 @@ class EventListListView(LoginRequiredMixin, TemplateView):
 @require_GET
 def overview_page(request, *, section):
     public_calendar = section == "calendar" and request.GET.get("scope", "public") == "public"
-    if not request.user.is_authenticated and not public_calendar and section not in ("public-events", "public-lists", "list-shows"):
+    mode = request.GET.get("mode", "")
+    public_directory = section == "people" and mode != "following"
+    public_profile = section == "collection" and mode in ("future", "history")
+    if not request.user.is_authenticated and not (public_calendar or public_directory or public_profile) and section not in ("public-events", "public-lists", "list-shows"):
         return JsonResponse({"error": "login_required"}, status=401)
 
     keyword = request.GET.get("q", "").strip()
     period = request.GET.get("period", "all")
-    mode = request.GET.get("mode", "")
     pk = request.GET.get("id", "")
     pk = int(pk) if pk.isdecimal() and len(pk)<18 else 0
     extra = {}
@@ -163,8 +165,10 @@ def overview_page(request, *, section):
         if keyword:
             items = items.filter(Q(event_title__icontains=keyword) | Q(venue__icontains=keyword) |
                                  Q(event__in=Event.visible(request.user).filter(artist__icontains=keyword)))
-    elif section == "public-lists":
+    elif section in ("public-lists", "saved-lists"):
         items = EventList.objects.filter(is_public=True).order_by("-created_at", "-pk")
+        if section == "saved-lists":
+            items = items.filter(subscriptions__owner=request.user)
         if keyword:
             items = items.filter(name__icontains=keyword)
     elif section in ("lists", "list-targets"):
@@ -203,7 +207,7 @@ def overview_page(request, *, section):
         else:
             items = items.order_by(F("event_date").asc(nulls_last=True), "pk")
 
-    if section in ("events", "collection", "mine") or (section == "public-events" and request.user.is_authenticated):
+    if request.user.is_authenticated and section in ("events", "collection", "mine", "public-events"):
         items = discovery.cards(items, request.user)
     number = request.GET.get("page", "1")
     # Time-sensitive filters and private photo data must not reuse cached HTML.
@@ -229,7 +233,7 @@ def overview_page(request, *, section):
         partial = "stubs"
     elif section == "record-options":
         partial = "list-options"
-    elif section == "public-lists":
+    elif section in ("public-lists", "saved-lists"):
         partial = "lists"
     elif section == "list-shows":
         partial = "events"
@@ -280,10 +284,29 @@ class EventListDetailView(DetailView):
             return ["tixtar/public_list.html"]
         return super().get_template_names()
 
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        if self.request.user.is_authenticated and self.object.is_public:
+            context["list_follow"] = ListFollow.objects.filter(
+                event_list=self.object, owner=self.request.user,
+            ).first()
+        return context
+
     model = EventList
     template_name = 'tixtar/event_list_detail.html'
     context_object_name = 'event_list'
 
+
+@login_required
+@require_http_methods(["POST"])
+def follow_list(request, pk):
+    group = get_object_or_404(EventList, pk=pk, is_public=True)
+    follows = ListFollow.objects.filter(event_list=group, owner=request.user)
+    if "remove" in request.POST:
+        follows.delete()
+    else:
+        hub.configure_follow(ListFollow, "notify" in request.POST, event_list=group, owner=request.user)
+    return redirect("tixtar:list-detail", pk=pk)
 
 
 

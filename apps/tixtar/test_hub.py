@@ -6,7 +6,7 @@ from django.core.cache import caches
 from django.test import TestCase, override_settings
 from django.utils import timezone
 from allauth.account.models import EmailAddress
-from .models import DirectoryName, Event, EventList, EventRecord, Plan, Report, Follow, Preferences
+from .models import DirectoryName, Event, EventList, EventRecord, ListFollow, Plan, Report, Follow, Preferences
 from .tasks import dispatch_reminders
 
 
@@ -191,6 +191,51 @@ class HubTest(TestCase):
         self.assertIn("已取消",mail.outbox[1].body)
         self.client.post(self.path, {"action":"remind"})
         self.assertEqual(Plan.objects.get().alerts,[])
+
+    def test_public_list_collection_and_artist_organizer_notifications(self):
+        group = EventList.objects.create(owner=self.other, name="Public picks", code="public-picks", is_public=True)
+        private = EventList.objects.create(owner=self.other, name="Private picks", code="private-picks")
+        organizer = DirectoryName.objects.get(kind="organizer", name="Sun")
+        group.events.add(self.event)
+        self.client.logout()
+        self.assertContains(self.client.get("/tixtar/api/people/", {"q": "Sun"}), "Sun")
+        self.assertContains(self.client.get(f"/tixtar/profiles/{organizer.pk}/"), "登入追蹤")
+        self.assertEqual(self.client.get("/tixtar/api/people/", {"mode": "following"}).status_code, 401)
+        self.assertEqual(self.client.get("/tixtar/api/saved-lists/").status_code, 401)
+        self.client.force_login(self.user)
+        EmailAddress.objects.create(user=self.user, email="subscriber@example.invalid", verified=True, primary=True)
+        self.assertEqual(self.client.post(f"/tixtar/lists/{private.pk}/follow/").status_code, 404)
+        self.assertEqual(self.client.get(f"/tixtar/lists/{group.pk}/follow/").status_code, 405)
+        self.client.post(f"/tixtar/lists/{group.pk}/follow/", {"notify": "1"})
+        self.assertContains(self.client.get("/tixtar/api/saved-lists/", {"q": "Public"}), group.name)
+        self.client.post(f"/tixtar/profiles/{organizer.pk}/", {"notify": "1"})
+        notify = self.client.post("/tixtar/events/create/", dict(self.data, title="New public date"))
+        self.assertEqual(notify.status_code, 302)
+        group.events.add(Event.objects.get(title="New public date"))
+        from_list = Event.objects.create(title="New addition", event_date=self.start)
+        group.events.add(from_list)
+        group.events.add(Event.objects.create(title="Private addition", is_public=False, event_date=self.start))
+        dispatch_reminders.run()
+        dispatch_reminders.run()
+        self.assertEqual(len(mail.outbox), 2)
+        self.assertIn("New public date", mail.outbox[0].body)
+        self.assertIn("New addition", mail.outbox[1].body)
+        self.assertIn("https://tixtar-demo.ltnovte23.app/tixtar/events/", mail.outbox[1].body)
+        self.client.post(f"/tixtar/lists/{group.pk}/follow/", {"remove": "1"})
+        self.assertFalse(ListFollow.objects.exists())
+        self.assertEqual(self.client.get("/tixtar/api/saved-lists/").json()["total"], 0)
+
+    @override_settings(R2_ENABLED=True)
+    def test_credited_artist_without_docker_file_uses_public_thumbnail(self):
+        with patch("apps.tixtar.photos.photo_credit_for", return_value={"author": "Example"}), \
+                patch("apps.tixtar.photos.storages") as stores:
+            backend = stores.__getitem__.return_value
+            backend.open.side_effect = FileNotFoundError
+            backend.url.return_value = "https://static.example/artist.webp"
+            response = self.client.get("/tixtar/portraits/artist-example/")
+            self.assertRedirects(response, backend.url.return_value, fetch_redirect_response=False)
+            self.assertEqual(response.headers["Cache-Control"], "public, max-age=3600")
+            self.assertEqual(backend.url.call_args.args, ("artist-avatars/artist-example.webp",))
 
     def test_conflict_ics_and_sale(self):
         self.client.post(self.path+"plan/",{"status":"ticket"})

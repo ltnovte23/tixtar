@@ -1,0 +1,15 @@
+{% if event_list.is_public %}
+  {% if user.is_authenticated %}
+  <form method="post" action="{% url 'tixtar:list-follow' event_list.pk %}" class="surface space-y-2">
+    {% csrf_token %}
+    <label><input type="checkbox" name="notify" {% if list_follow.notify %}checked{% endif %}> 清單加入新公開演出時寄信</label>
+    <div class="hub-links">
+      <button class="action">{% if list_follow %}更新通知設定{% else %}收藏清單{% endif %}</button>
+      {% if list_follow %}<button name="remove" value="1" class="back">取消收藏</button>{% endif %}
+    </div>
+    <small>提醒會寄到已驗證的主要信箱。</small>
+  </form>
+  {% else %}
+  <a class="back" href="{% url 'account_login' %}?next={{ request.path|urlencode }}">登入收藏清單</a>
+  {% endif %}
+{% endif %}
