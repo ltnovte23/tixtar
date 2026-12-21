@@ -2,6 +2,7 @@ import logging
 from secrets import compare_digest
 
 from django.conf import settings
+from django.db import close_old_connections
 from django.http import JsonResponse
 from django.utils import timezone
 from django.views.decorators.cache import never_cache
@@ -36,6 +37,8 @@ def run_reminders(request):
         )
 
     try:
+        close_old_connections()
+
         dispatch_reminders.run()
 
         logger.info("Tixtar reminder dispatch completed")
@@ -53,3 +56,6 @@ def run_reminders(request):
             {"ok": False, "error": "dispatch_failed"},
             status=500,
         )
+
+    finally:
+        close_old_connections()
