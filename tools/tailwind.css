@@ -1,0 +1,6 @@
+/* Regenerate from the project root:
+   npx --yes tailwindcss@3.4.17 --config tools/tailwind.config.cjs --input tools/tailwind.css --output apps/core/static/core/css/tailwind.css --minify
+ */
+@tailwind base;
+@tailwind components;
+@tailwind utilities;

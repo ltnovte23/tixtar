@@ -8,7 +8,7 @@ function setupPanel(panel) {
   if (key === "calendar") {
     panel.addEventListener("click", async event => {
       const button = event.target.closest("[data-remove-calendar]");
-      if (!button || !confirm("確定移除此場活動的個人行程？票夾、行事曆、倒數和行程提醒會一起移除，參加紀錄與照片會保留。")) return;
+      if (!button || !confirm("確定移除此場活動的個人行程？票夾、行事曆、倒數和提醒會一起移除，參加狀態會回到預設。參加紀錄與照片會保留。")) return;
       const feedback = document.querySelector("#calendar-feedback");
       button.disabled = true;
       feedback.textContent = "移除中…";

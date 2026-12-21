@@ -241,6 +241,7 @@ class ListEventAddition(models.Model):
 class Plan(models.Model):
     calendar_hidden = models.BooleanField(default=False, editable=False)
     wallet_hidden = models.BooleanField(default=False, editable=False)
+    removed_status = models.CharField(max_length=10, blank=True, editable=False)
     poster_crop = models.JSONField(default=dict, blank=True, editable=False)
     STATES = [("wish","想去"), ("sale","準備搶票"), ("paid","已購票"), ("ticket","已取票"),
               ("seen","已參加"), ("miss","未能參加")]

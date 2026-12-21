@@ -7,7 +7,8 @@ from django import forms
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.db import transaction
-from django.db.models import Q
+from django.db.models import Case, F, Q, Value, When
+from django.db.models.functions import Coalesce, NullIf
 from django.http import Http404, HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
@@ -44,23 +45,33 @@ def schedule(user):
 @transaction.atomic
 def set_personal_visibility(user, kind, pk, *, hidden):
     owned_records = records(user)
+    flags = {"calendar_hidden": hidden, "wallet_hidden": hidden}
+    transaction.on_commit(lambda: cache_call("delete_many", [f"user:{user.pk}"]))
     event_id = pk
     if kind == "record":
         record = get_object_or_404(owned_records, pk=pk)
         event_id = record.event_id
         if event_id is None:
-            owned_records.filter(pk=pk).update(calendar_hidden=hidden, wallet_hidden=hidden)
+            owned_records.filter(pk=pk).update(**flags)
             return
     elif kind not in ("show", "sale"):
         raise Http404
 
-    flags = {"calendar_hidden": hidden, "wallet_hidden": hidden}
-    plan_updates = {**flags, "alerts": [], "custom": None} if hidden else flags
-    changed = Plan.objects.filter(owner=user, event_id=event_id).update(**plan_updates)
+    event_plans = Plan.objects.filter(owner=user, event_id=event_id)
+    if hidden:
+        changed = event_plans.update(
+            **flags, alerts=[], custom=None,
+            status=Case(When(status="seen", then=Value("")), default=F("status")),
+            removed_status=Case(When(status="seen", then=Value("seen")), default=F("removed_status")),
+        )
+    else:
+        changed = event_plans.filter(wallet_hidden=True).update(
+            **flags, status=Coalesce(NullIf("status", Value("")), F("removed_status")),
+            removed_status="",
+        )
     changed += owned_records.filter(event_id=event_id).update(**flags)
     if not changed:
         raise Http404
-    transaction.on_commit(lambda: cache_call("delete_many", [f"user:{user.pk}"]))
 
 
 @require_POST
@@ -173,6 +184,7 @@ def change_plan(request, pk):
         plan.status = status
         if status == "seen":
             plan.calendar_hidden = plan.wallet_hidden = False
+            plan.removed_status = ""
             records(request.user).filter(
                 Q(calendar_hidden=True) | Q(wallet_hidden=True), event=event
             ).update(calendar_hidden=False, wallet_hidden=False)
@@ -502,10 +514,11 @@ def calendar_cells(user, page, info):
     return cells
 
 
-def upcoming_record(user):
+def upcoming_record(user, *, hidden=False):
     from .discovery import finished
     today = timezone.localdate()
-    seen = Plan.objects.filter(owner=user, status="seen").values("event_id")
+    status_field = "removed_status" if hidden else "status"
+    seen = Plan.objects.filter(owner=user, **{status_field: "seen"}).values("event_id")
     return (Q(date__gt=today) | Q(date=today, event__in=Event.visible(user).exclude(finished()))) & ~Q(event_id__in=seen)
 
 
@@ -521,12 +534,13 @@ def ticket_stubs(user, keyword="", *, year=None, upcoming=False, focus=0, hidden
 
 def _ticket_parts(user, keyword, year, upcoming, focus, hidden, missed=False):
     """Use the member's attendance dates, then fill gaps with explicitly attended shows."""
-    from django.db.models import Case, CharField, F, Min, Value, When
-    from django.db.models.functions import Coalesce, NullIf, TruncDate
+    from django.db.models import CharField, Min
+    from django.db.models.functions import TruncDate
 
     today = timezone.localdate()
     visible = Event.visible(user)
     from .discovery import finished
+    status_field = "removed_status" if hidden else "status"
     absent = Plan.objects.filter(owner=user, status="miss").values("event_id")
     entries = records(user)
     shows = visible.filter(event_date__isnull=False)
@@ -536,19 +550,20 @@ def _ticket_parts(user, keyword, year, upcoming, focus, hidden, missed=False):
         entries = entries.filter(event_id__in=absent).exclude(event__in=visible.filter(state="cancelled"))
         shows = shows.filter(pk__in=absent).exclude(state="cancelled")
     elif year is not None:
-        entries = entries.filter(date__year=year, date__lte=today)
+        reset = Plan.objects.filter(owner=user, wallet_hidden=True, removed_status="seen").values("event_id")
+        entries = entries.filter(date__year=year, date__lte=today).exclude(event_id__in=reset, wallet_hidden=True)
         shows = shows.filter(event_date__year=year, event_date__date__lte=today,
                              plans__owner=user, plans__status="seen")
     else:
         entries = entries.exclude(event__in=visible.filter(state="cancelled"))
-        later = upcoming_record(user)
+        later = upcoming_record(user, hidden=hidden)
         if upcoming:
             entries = entries.filter(later)
             shows = shows.filter(plans__owner=user, plans__status__in=["paid", "ticket"]).exclude(
                 finished()).exclude(state="cancelled")
         else:
             entries = entries.exclude(later)
-            shows = visible.filter(plans__owner=user, plans__status="seen").exclude(state="cancelled")
+            shows = visible.filter(plans__owner=user, **{f"plans__{status_field}": "seen"}).exclude(state="cancelled")
 
     first = entries.exclude(event=None).values("event_id", "date").annotate(first=Min("pk")).values("first")
     rows = entries.filter(Q(event=None) | Q(pk__in=first))

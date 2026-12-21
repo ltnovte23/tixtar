@@ -130,8 +130,10 @@ def collection(user, mode, pk):
         if mode == "history":
             return items.filter(finished()).order_by("-event_date","-pk")
         if mode == "attended":
+            reset = Plan.objects.filter(owner=user, wallet_hidden=True, removed_status="seen").values("event_id")
             return items.filter(Q(eventrecord__event_list__owner=user,eventrecord__date__lte=timezone.localdate()) |
-                                Q(plans__owner=user,plans__status="seen")).distinct().order_by("-event_date","-pk")
+                                Q(plans__owner=user,plans__status="seen")).exclude(
+                                    pk__in=reset).distinct().order_by("-event_date","-pk")
         return items.exclude(finished()).order_by(F("event_date").asc(nulls_last=True),"pk")
     return items.none()
 
@@ -145,7 +147,12 @@ def overview(user):
                            Q(pk__in=records.filter(calendar_hidden=False).values("event_id"))).exclude(
                                finished()).exclude(state="cancelled").exclude(
                                pk__in=plans.filter(status__in=["miss","seen"]).values("event")).distinct()
-    seen = records.filter(date__lte=today).exclude(event__in=plans.filter(status="miss").values("event"))
+    seen = records.filter(date__lte=today).exclude(
+        event__in=plans.filter(status="miss").values("event")
+    ).exclude(
+        event_id__in=plans.filter(wallet_hidden=True, removed_status="seen").values("event_id"),
+        wallet_hidden=True,
+    )
     return {
         "next_show": going.filter(event_date__gte=timezone.now()).order_by("event_date","pk").first(),
         "upcoming_count": going.count()+records.filter(event=None,date__gte=today,calendar_hidden=False).count(),
