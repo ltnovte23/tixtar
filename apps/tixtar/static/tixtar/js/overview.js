@@ -240,13 +240,28 @@ document.querySelectorAll("[data-calendar-form]").forEach(cal => {
   const day = cal.elements.day;
   const year = cal.querySelector("[data-year]");
   const month = cal.querySelector("[data-month]");
+  const firstYear = 1900;
+  const lastYear = 9998;
+  const today = cal.dataset.today;
+  const recentYear = Math.min(lastYear, Number(today.slice(0, 4)) + 10);
+  const years = document.createDocumentFragment();
+  for (let value = recentYear; value >= firstYear; value--) {
+    years.append(new Option(`${value} 年`, String(value)));
+  }
+  year.replaceChildren(years);
   function syncPeriod() {
     const date = new Date(day.value + "T00:00:00Z");
     if (!/^\d{4}-\d{2}-\d{2}$/.test(day.value) || !Number.isFinite(date.getTime()) ||
-        date.getUTCFullYear() < Number(year.min) || date.getUTCFullYear() > Number(year.max)) {
-      day.value = day.defaultValue;
+        date.getUTCFullYear() < firstYear || date.getUTCFullYear() > lastYear) {
+      day.value = today;
     }
-    [year.value, month.value] = day.value.split("-");
+    const [selectedYear, selectedMonth] = day.value.split("-");
+    if (Number(selectedYear) > recentYear && !Array.from(year.options).some(option => option.value === selectedYear)) {
+      const after = Array.from(year.options).find(option => Number(option.value) < Number(selectedYear));
+      year.add(new Option(`${selectedYear} 年`, selectedYear), after || null);
+    }
+    year.value = selectedYear;
+    month.value = selectedMonth;
   }
   syncPeriod();
   cal.addEventListener("submit", () => {
@@ -259,7 +274,7 @@ document.querySelectorAll("[data-calendar-form]").forEach(cal => {
     if (!Number.isFinite(d.getTime())) return;
     if(cal.elements.view.value==="week") d.setUTCDate(d.getUTCDate()+7*shift);
     else d.setUTCMonth(d.getUTCMonth()+shift,1);
-    if (d.getUTCFullYear() < Number(year.min) || d.getUTCFullYear() > Number(year.max)) return;
+    if (d.getUTCFullYear() < firstYear || d.getUTCFullYear() > lastYear) return;
     day.value = d.toISOString().slice(0, 10);
     syncPeriod();
     cal.requestSubmit();

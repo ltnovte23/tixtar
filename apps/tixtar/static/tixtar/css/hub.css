@@ -102,10 +102,19 @@
 .calendar-period, .section-heading { display: flex; flex-wrap: wrap; align-items: center; gap: .65rem 1rem; }
 .section-heading { justify-content: space-between; }
 .calendar-period label { display: grid; gap: .25rem; font-weight: 650; }
-.calendar-period select { min-height: 2.75rem; padding: .45rem .65rem; border: 1px solid var(--line); border-radius: .75rem; background: var(--paper); color: var(--ink); }
-.calendar-period input { width: 6rem; min-height: 2.75rem; }
+.calendar-period select { border: 1px solid var(--line); border-radius: .75rem; background-color: var(--paper); color: var(--ink); }
+.calendar-period :is(select, .action) { box-sizing: border-box; height: 3rem; }
 .calendar-period .action { align-self: end; white-space: nowrap; }
-#wallet-search :is(select, input[type="search"], button) { min-height: 3rem; font-size: 1rem; }
+.stub-filters :is(select, input[type="search"], button) { box-sizing: border-box; height: 3rem; font-size: 1rem; }
+.calendar-period select, .filters.stub-filters select {
+  appearance: none;
+  -webkit-appearance: none;
+  padding: .45rem 2rem .45rem .65rem;
+  background-image: linear-gradient(45deg, transparent 50%, currentColor 50%), linear-gradient(135deg, currentColor 50%, transparent 50%);
+  background-position: right 1rem center, right .6875rem center;
+  background-size: .3125rem .3125rem;
+  background-repeat: no-repeat;
+}
 .hub-links.calendar-actions {
   align-items: stretch;
   grid-column: 1 / -1;

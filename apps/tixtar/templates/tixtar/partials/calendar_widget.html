@@ -1,8 +1,8 @@
 {% now "Y-m-d" as today %}
-<form class="calendar-controls" data-calendar-form id="{% if personal %}calendar{% else %}public-calendar{% endif %}-search">
+<form class="calendar-controls" data-calendar-form data-today="{{ today }}" id="{% if personal %}calendar{% else %}public-calendar{% endif %}-search">
 <input type="hidden" name="day" value="{{ today }}">
 <div class="calendar-period">
-  <label>年份 <input type="number" data-year min="1900" max="9998" inputmode="numeric" value="{{ today|slice:':4' }}" required></label>
+  <label>年份 <select data-year><option value="{{ today|slice:':4' }}">{{ today|slice:':4' }} 年</option></select></label>
   <label>月份 <select data-month>{% for month in "123456789"|make_list %}<option value="0{{ month }}">{{ month }} 月</option>{% endfor %}<option value="10">10 月</option><option value="11">11 月</option><option value="12">12 月</option></select></label>
   <label>顯示模式 <select name="view"><option value="month">月曆</option><option value="week">週曆</option><option value="agenda">本月清單</option></select></label>
   <button class="action">切換年月</button>

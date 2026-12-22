@@ -4,7 +4,7 @@
 {% block title %}年度回顧｜Tixtar{% endblock %}
 {% block tixtar_content %}
 <div class="hub">
-<a class="back" href="{% url 'tixtar:list-list' %}">← 我的行程</a>
+{% include "tixtar/partials/back_to_schedule.html" %}
 {% include "core/flash_messages.html" %}
 <form class="filters"><input name="year" type="number" value="{{ year }}" min="1900" max="9998" aria-label="年份"><button class="action">切換年份</button></form>
 <div class="recap" id="recap" data-year="{{ year }}">
@@ -17,7 +17,7 @@
   <h2>數位票根收藏卡</h2>
   <p>{{ year }} 年的參加紀錄與標記「已參加」的演出，同場同日只收錄一張票根。</p>
   {% include "tixtar/partials/poster_editor.html" %}
-  <form class="filters" id="stubs-search">
+  <form class="filters stub-filters" id="stubs-search">
     <input type="search" name="q" placeholder="搜尋演出、藝人或場地" aria-label="搜尋年度票根">
     <button class="action">搜尋票根</button>
   </form>

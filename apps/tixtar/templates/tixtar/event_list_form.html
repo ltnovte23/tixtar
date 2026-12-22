@@ -7,7 +7,7 @@
 <link rel="stylesheet" href="{% static 'tixtar/css/event_list_form.css' %}">
 {% endblock %}
 {% block tixtar_content %}
-<a class="back" href="{% url 'tixtar:list-list' %}">← 我的行程</a>
+{% include "tixtar/partials/back_to_schedule.html" %}
 <h1 class="text-2xl font-black my-6">{% if object %}編輯活動清單{% else %}建立新活動清單{% endif %}</h1>
 <form method="post" enctype="multipart/form-data" id="list-editor" class="paper-card rounded-3xl p-6">
   {% csrf_token %}
