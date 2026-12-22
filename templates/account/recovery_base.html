@@ -1,0 +1,12 @@
+{% extends "core/base.html" %}
+{% load static %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'core/css/login.css' %}">{% endblock %}
+{% block content %}
+<main class="mx-auto max-w-md px-6 py-12">
+  <section class="paper-card rounded-3xl p-8 space-y-4">
+    {% include "core/flash_messages.html" %}
+    {% block recovery %}{% endblock %}
+    <p><a class="text-blue-700 underline" href="{% url 'account_login' %}">返回登入</a></p>
+  </section>
+</main>
+{% endblock %}

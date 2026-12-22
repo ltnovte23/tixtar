@@ -1,10 +1,12 @@
 import re
+from types import SimpleNamespace
 from unittest.mock import patch
+from urllib.parse import urlsplit
 
 from allauth.account.models import EmailAddress
 from django.core import mail
 from django.contrib.auth import get_user_model
-from django.test import TestCase, override_settings
+from django.test import Client, TestCase, override_settings
 from django.urls import reverse
 
 
@@ -58,6 +60,58 @@ class SignupCodeTests(TestCase):
         self.assertFalse(EmailAddress.objects.get(email=email).verified)
         self.client.post(url, {"code": code})
         self.assertTrue(EmailAddress.objects.get(email=email).verified)
+
+    def test_signup_can_correct_email_without_restarting(self):
+        url = reverse("account_email_verification_sent")
+        response = self.client.post(reverse("account_signup"), {
+            "username": "corrected", "email": "typo@example.com", "display_name": "Fan",
+            "password1": "Long-test-28593!", "password2": "Long-test-28593!",
+        }, follow=True)
+        self.assertContains(response, "寄到新信箱")
+        self.client.post(url, {"action": "change", "email": "correct@example.com"}, follow=True)
+        self.assertEqual(mail.outbox[-1].to, ["correct@example.com"])
+        code = re.search(r"\b[0-9]{6}\b", mail.outbox[-1].body)[0]
+        self.client.post(url, {"code": code})
+        self.assertTrue(EmailAddress.objects.get(email="correct@example.com").verified)
+        self.assertFalse(EmailAddress.objects.filter(email="typo@example.com", verified=True).exists())
+
+    def test_first_reset_email_works_in_a_different_browser(self):
+        user = get_user_model().objects.create_user("resetfan", "reset@example.com", "Old-test-28593!")
+        EmailAddress.objects.create(user=user, email=user.email, primary=True, verified=True)
+        self.client.post(reverse("account_reset_password"), {"email": user.email})
+        self.assertEqual(len(mail.outbox), 1)
+        url = urlsplit(re.search(r"https://\S+/accounts/password/reset/key/\S+", mail.outbox[0].body)[0])
+        self.assertEqual(url.netloc, "tixtar-demo.ltnovte23.app")
+        browser = Client()
+        form = browser.get(url.path, follow=True)
+        self.assertContains(form, "設定新密碼")
+        changed = browser.post(form.request["PATH_INFO"], {
+            "password1": "New-strong-29473!", "password2": "New-strong-29473!",
+        }, follow=True)
+        self.assertContains(changed, "密碼已更新")
+        user.refresh_from_db()
+        self.assertTrue(user.check_password("New-strong-29473!"))
+        self.assertContains(Client().get(url.path, follow=True), "這個連結已失效")
+        login = browser.post(reverse("account_login"), {
+            "login": user.email, "password": "New-strong-29473!",
+        })
+        self.assertRedirects(login, "/tixtar/", fetch_redirect_response=False)
+
+    def test_google_matches_only_when_both_email_addresses_are_verified(self):
+        from .adapter import SocialAccountAdapter
+
+        user = get_user_model().objects.create_user("googlefan", "fan@example.com", "Old-test-28593!")
+        address = EmailAddress.objects.create(user=user, email=user.email, primary=True)
+        provider_email = SimpleNamespace(email=user.email, verified=True)
+        login = SimpleNamespace(account=SimpleNamespace(provider="google"), email_addresses=[provider_email])
+        adapter = SocialAccountAdapter()
+        with patch.object(adapter, "can_authenticate_by_email", return_value=True):
+            self.assertIsNone(adapter.authenticate_by_email(login))
+            address.verified = True
+            address.save(update_fields=["verified"])
+            self.assertEqual(adapter.authenticate_by_email(login), (user, user.email))
+            provider_email.verified = False
+            self.assertIsNone(adapter.authenticate_by_email(login))
 
 
 @override_settings(

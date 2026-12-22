@@ -1,6 +1,7 @@
 from urllib.parse import urlsplit, urlunsplit
 
 from allauth.account.adapter import DefaultAccountAdapter
+from allauth.account.models import EmailAddress
 from allauth.socialaccount.adapter import DefaultSocialAccountAdapter
 from django.conf import settings
 from django.contrib.auth.password_validation import CommonPasswordValidator, MinimumLengthValidator
@@ -35,6 +36,21 @@ class AccountAdapter(DefaultAccountAdapter):
 
 
 class SocialAccountAdapter(DefaultSocialAccountAdapter):
+    def authenticate_by_email(self, sociallogin):
+        if sociallogin.account.provider != "google":
+            return super().authenticate_by_email(sociallogin)
+
+        # The provider has already checked Google's verified-email claim.
+        for address in sociallogin.email_addresses:
+            if not address.verified or not self.can_authenticate_by_email(sociallogin, address.email):
+                continue
+            matches = list(EmailAddress.objects.filter(
+                email__iexact=address.email, verified=True, user__is_active=True,
+            ).select_related("user")[:2])
+            if len(matches) == 1:
+                return matches[0].user, address.email
+        return None
+
     def save_user(self, request, sociallogin, form=None):
         user = super().save_user(request, sociallogin, form)
         if form is None:
