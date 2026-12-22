@@ -8,7 +8,7 @@ from django.contrib.auth import get_user_model
 from django.contrib.auth.decorators import login_required
 from django.core.files.storage import storages
 from django.db import transaction
-from django.db.models import F, Q
+from django.db.models import F, OuterRef, Q, Subquery
 from django.http import FileResponse, Http404
 from django.shortcuts import redirect
 from django.utils import timezone
@@ -32,6 +32,17 @@ from .forms import EventCreateForm, EventForm, EventListForm, EventRecordForm
 
 PAGE_SIZE = 9
 logger = logging.getLogger(__name__)
+
+
+def with_list_cover_fallback(lists):
+    posters = Event.objects.filter(
+        eventlist=OuterRef("pk"), is_public=True, removed=False,
+    ).exclude(poster_key="")
+    if not settings.R2_ENABLED:
+        posters = posters.filter(poster_on_r2=False)
+    return lists.annotate(
+        cover_event_id=Subquery(posters.order_by("pk").values("pk")[:1])
+    )
 
 
 def attach_public_posters(page):
@@ -166,7 +177,7 @@ def overview_page(request, *, section):
             items = items.filter(Q(event_title__icontains=keyword) | Q(venue__icontains=keyword) |
                                  Q(event__in=Event.visible(request.user).filter(artist__icontains=keyword)))
     elif section in ("public-lists", "saved-lists"):
-        items = EventList.objects.filter(is_public=True).order_by("-created_at", "-pk")
+        items = with_list_cover_fallback(EventList.objects.filter(is_public=True)).order_by("-created_at", "-pk")
         if section == "saved-lists":
             items = items.filter(subscriptions__owner=request.user)
         if keyword:
@@ -277,7 +288,7 @@ def list_cover(request, pk):
 
 class EventListDetailView(DetailView):
     def get_queryset(self):
-        return EventList.visible(self.request.user)
+        return with_list_cover_fallback(EventList.visible(self.request.user))
 
     def get_template_names(self):
         if self.object.owner_id != self.request.user.pk:

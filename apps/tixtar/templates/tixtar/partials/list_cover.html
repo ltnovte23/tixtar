@@ -1,1 +1,5 @@
-{% if event_list.cover_key %}<img loading="lazy" class="w-full aspect-video object-cover rounded-2xl my-4" src="{% url 'tixtar:list-cover' event_list.pk %}" alt="{{ event_list.name }} 封面">{% endif %}
+{% if event_list.cover_key %}
+  <img loading="lazy" decoding="async" class="w-full aspect-video object-cover rounded-2xl my-4" src="{% url 'tixtar:list-cover' event_list.pk %}" alt="{{ event_list.name }} 封面">
+{% elif event_list.is_public and event_list.cover_event_id %}
+  <img loading="lazy" decoding="async" class="w-full aspect-video object-cover rounded-2xl my-4" src="{% url 'tixtar:poster' event_list.cover_event_id %}?art=cover" alt="{{ event_list.name }} 封面">
+{% endif %}

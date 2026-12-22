@@ -1,5 +1,5 @@
 {% if not endpoint %}{% url 'tixtar:names' field.name as endpoint %}{% endif %}
-<div data-picker="{{ endpoint }}">
+<div class="name-picker" data-picker="{{ endpoint }}">
   {{ field.label_tag }}
   {{ field }}
   {% if not single %}<button type="button" data-more>＋ 再選一位{{ field.label }}</button>{% endif %}

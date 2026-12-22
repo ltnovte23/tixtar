@@ -213,7 +213,7 @@ function setupPanel(panel) {
   if (panel.hasAttribute("data-defer-in-view") && "IntersectionObserver" in window &&
       !params.has(queryKey) && !params.has(pageKey)) {
     viewport = new IntersectionObserver(entries => {
-      if (entries.some(entry => entry.isIntersecting)) initialLoad();
+      if (!controller && entries.some(entry => entry.isIntersecting)) initialLoad();
     }, {rootMargin: "240px"});
     const first = document.querySelector('#explore [data-panel="upcoming"]');
     if (first && !first.hasAttribute("data-overview-ready")) {
@@ -237,13 +237,31 @@ if (exploreLink && (oldExploreSections.includes(location.hash) || new URLSearchP
 }
 
 document.querySelectorAll("[data-calendar-form]").forEach(cal => {
+  const day = cal.elements.day;
+  const year = cal.querySelector("[data-year]");
+  const month = cal.querySelector("[data-month]");
+  function syncPeriod() {
+    const date = new Date(day.value + "T00:00:00Z");
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(day.value) || !Number.isFinite(date.getTime()) ||
+        date.getUTCFullYear() < Number(year.min) || date.getUTCFullYear() > Number(year.max)) {
+      day.value = day.defaultValue;
+    }
+    [year.value, month.value] = day.value.split("-");
+  }
+  syncPeriod();
+  cal.addEventListener("submit", () => {
+    const period = `${year.value}-${month.value}`;
+    if (!day.value.startsWith(period + "-")) day.value = period + "-01";
+  }, {capture: true});
   cal.elements.view.addEventListener("change", () => cal.requestSubmit());
   cal.querySelectorAll("[data-shift]").forEach(btn=>btn.onclick=()=>{
-    if(!cal.reportValidity())return;
-    const d=cal.elements.day.valueAsDate, shift=Number(btn.dataset.shift);
+    const d = new Date(day.value + "T00:00:00Z"), shift=Number(btn.dataset.shift);
+    if (!Number.isFinite(d.getTime())) return;
     if(cal.elements.view.value==="week") d.setUTCDate(d.getUTCDate()+7*shift);
     else d.setUTCMonth(d.getUTCMonth()+shift,1);
-    cal.elements.day.valueAsDate=d;
+    if (d.getUTCFullYear() < Number(year.min) || d.getUTCFullYear() > Number(year.max)) return;
+    day.value = d.toISOString().slice(0, 10);
+    syncPeriod();
     cal.requestSubmit();
   });
 });

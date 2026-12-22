@@ -98,7 +98,14 @@
 .stub-tools button{flex:1;border-radius:.75rem;background:#eef2ff;color:#203d95;min-height:44px;font-size:.85rem;font-weight:700}
 .stub-tools button:hover{background:#dbeafe}
 
-.filters[data-calendar-form] { container-type: inline-size; }
+.calendar-controls { container-type: inline-size; margin: 1rem 0; }
+.calendar-period, .section-heading { display: flex; flex-wrap: wrap; align-items: center; gap: .65rem 1rem; }
+.section-heading { justify-content: space-between; }
+.calendar-period label { display: grid; gap: .25rem; font-weight: 650; }
+.calendar-period select { min-height: 2.75rem; padding: .45rem .65rem; border: 1px solid var(--line); border-radius: .75rem; background: var(--paper); color: var(--ink); }
+.calendar-period input { width: 6rem; min-height: 2.75rem; }
+.calendar-period .action { align-self: end; white-space: nowrap; }
+#wallet-search :is(select, input[type="search"], button) { min-height: 3rem; font-size: 1rem; }
 .hub-links.calendar-actions {
   align-items: stretch;
   grid-column: 1 / -1;

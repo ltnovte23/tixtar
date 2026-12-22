@@ -1,6 +1,7 @@
 {% extends "tixtar/tickets/base.html" %}
 {% load static %}
 {% block title %}刊登票券｜Tixtar{% endblock %}
+{% block page_head %}{{ block.super }}<link rel="stylesheet" href="{% static 'tixtar/css/event_form.css' %}">{% endblock %}
 {% block tixtar_content %}
 <a class="ticket-link mb-4" href="{% url 'tixtar:ticket-board' %}">← 返回票券交流</a>
 <section class="paper-card rounded-2xl p-6 space-y-4">

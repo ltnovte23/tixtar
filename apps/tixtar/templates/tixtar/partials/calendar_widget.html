@@ -1,8 +1,12 @@
 {% now "Y-m-d" as today %}
-<form class="filters" data-calendar-form id="{% if personal %}calendar{% else %}public-calendar{% endif %}-search">
-<input type="date" name="day" aria-label="日期" value="{{ today }}" required>
-<select name="view" aria-label="顯示模式"><option value="month">月曆</option><option value="week">週曆</option><option value="agenda">本月清單</option></select>
-<button class="action">顯示</button>
+<form class="calendar-controls" data-calendar-form id="{% if personal %}calendar{% else %}public-calendar{% endif %}-search">
+<input type="hidden" name="day" value="{{ today }}">
+<div class="calendar-period">
+  <label>年份 <input type="number" data-year min="1900" max="9998" inputmode="numeric" value="{{ today|slice:':4' }}" required></label>
+  <label>月份 <select data-month>{% for month in "123456789"|make_list %}<option value="0{{ month }}">{{ month }} 月</option>{% endfor %}<option value="10">10 月</option><option value="11">11 月</option><option value="12">12 月</option></select></label>
+  <label>顯示模式 <select name="view"><option value="month">月曆</option><option value="week">週曆</option><option value="agenda">本月清單</option></select></label>
+  <button class="action">切換年月</button>
+</div>
 <div class="hub-links calendar-actions">
   <button type="button" data-shift="-1">← 前一期</button>
   <button type="button" data-shift="1">下一期 →</button>

@@ -3,25 +3,24 @@
 .show-form input{min-width:0;max-width:100%}
 .show-form p:has(input[type=checkbox]){margin-bottom:0}
 .show-form p + small{margin-top:.35rem}
-.show-form [data-picker] button,.show-form [data-picker] a{color:#194cb9;min-height:44px;padding:.5rem;font-weight:700;overflow-wrap:anywhere}
-.show-form [data-options] button{display:block;text-align:left;width:100%;border-bottom:1px solid #eee}
-.show-form [data-options] button:hover{background:#eff6ff}
-.show-form button:disabled{color:#78716c}
-.show-form [hidden]{display:none}
+.name-picker :is(button,a){color:var(--filter-ink,#194cb9);min-height:44px;padding:.5rem;font-weight:700;overflow-wrap:anywhere}
+.name-picker [data-options]{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.35rem}
+.name-picker [data-options] button{text-align:start;width:100%;font-size:.88rem;border:1px solid var(--line);border-radius:.65rem}
+.name-picker [data-options] button:hover{background:#3b82f61a}
+.name-picker button:disabled{opacity:.55}
+.name-picker [hidden],.show-form [hidden]{display:none}
 
-.show-form [data-panel-body]{margin-top:.25rem;box-shadow:0 8px 20px #1e3a8a12;padding:.85rem;border:1px solid #bfdbfe;border-radius:1rem;background:white}
-.show-form [data-options] button::after{content:"選用";float:right;color:#52525b;font-size:.82rem}
-.show-form [data-picker] button:focus-visible{outline:3px solid #2563eb;outline-offset:2px}
+.name-picker [data-panel-body]{margin-top:.25rem;box-shadow:0 8px 20px #1e3a8a12;padding:.85rem;border:1px solid var(--line);border-radius:1rem;background:var(--paper);color:var(--ink)}
+.name-picker button:focus-visible{outline:3px solid #2563eb;outline-offset:2px}
+html[data-theme="dark"] .name-picker :is(button,a){color:#bfdbfe}
 
 .show-form [data-new]{width:100%;margin-top:.65rem;border:1px dashed #2563eb;border-radius:.75rem;background:#eff6ff}
 .show-form [data-new]:disabled{background:#fafafa;border-color:#d6d3d1;cursor:not-allowed}
 .show-form [data-feedback]:empty{display:none}
 .show-form [data-feedback]:not(:empty){color:#047857}
 
-@media(min-width:851px){
-  .show-form [data-options]{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.35rem}
-  .show-form [data-options] button{font-size:.88rem;border:1px solid #ddd7cc;border-radius:.65rem}
-  .show-form [data-options] button::after{content:none}
+@media(max-width:480px){
+  .name-picker [data-options]{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
 
 #group-editor { margin:auto; padding:1.5rem; border-radius:1.25rem; width:min(26rem,92vw); color:var(--ink); background:var(--paper); }

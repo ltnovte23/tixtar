@@ -1,4 +1,5 @@
 {% url 'tixtar:collection' as collection %}
-<section class="hub-section" id="{{ mode }}"><h2>{{ title }}</h2>
-{% include "tixtar/partials/panel.html" with key=mode label=title endpoint=collection|add:params %}
+<section class="hub-section scroll-mt-24" id="{{ mode }}">
+<div class="section-heading"><h2>{{ title }}</h2>{% if next_section %}<a class="back" href="{{ next_section }}">跳至{{ next_title }} ↓</a>{% endif %}</div>
+{% include "tixtar/partials/panel.html" with key=mode label=title endpoint=collection|add:params defer_in_view=defer_in_view %}
 </section>

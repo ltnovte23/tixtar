@@ -7,6 +7,7 @@
 max-w-6xl
 {% endblock %}
 {% block tixtar_content %}
+{% include "tixtar/partials/back_to_schedule.html" %}
 <section id="explore" class="mt-4 space-y-4 scroll-mt-24">
   <div class="flex items-center justify-between px-2">
     <h1 class="text-xl font-black text-stone-800">探索活動</h1>
@@ -33,26 +34,32 @@ max-w-6xl
     {% include "tixtar/partials/panel.html" with key="upcoming" label="即將舉行" endpoint=endpoint|add:"?period=upcoming" %}
   </section>
   <section class="space-y-3 pt-6 border-t scroll-mt-24" id="past">
-    <h3 class="text-lg font-bold text-stone-700">已結束</h3>
+    <div class="section-heading"><h3 class="text-lg font-bold text-stone-700">已結束</h3>
+      <a class="back" href="#undated">跳至日期待定 ↓</a></div>
     {% include "tixtar/partials/panel.html" with key="past" label="已結束" endpoint=endpoint|add:"?period=past" defer_in_view=True %}
   </section>
-  <section class="space-y-3 pt-6 border-t" id="undated">
-    <h3 class="text-lg font-bold text-stone-700">日期待定</h3>
+  <section class="space-y-3 pt-6 border-t scroll-mt-24" id="undated">
+    <div class="section-heading"><h3 class="text-lg font-bold text-stone-700">日期待定</h3>
+      {% if user.is_authenticated %}<a class="back" href="#popular">跳至熱門演出 ↓</a>
+      {% else %}<a class="back" href="#public-calendar">跳至公開行事曆 ↓</a>{% endif %}</div>
     {% include "tixtar/partials/panel.html" with key="undated" label="日期待定" endpoint=endpoint|add:"?period=undated" defer_in_view=True %}
   </section>
 </section>
 {% if user.is_authenticated %}
-{% include "tixtar/partials/collection.html" with mode="popular" title="熱門演出" params="?mode=popular" defer_in_view=True %}
-{% include "tixtar/partials/collection.html" with mode="sales" title="即將開賣" params="?mode=sales" defer_in_view=True %}
+{% include "tixtar/partials/collection.html" with mode="popular" title="熱門演出" params="?mode=popular" defer_in_view=True next_section="#sales" next_title="即將開賣" %}
+{% include "tixtar/partials/collection.html" with mode="sales" title="即將開賣" params="?mode=sales" defer_in_view=True next_section="#public-calendar" next_title="公開行事曆" %}
 {% endif %}
 {% include "tixtar/partials/explore_calendar.html" %}
 {% url 'tixtar:people' as people %}
-<section class="hub-section" id="directory"><h2>藝人與主辦方</h2>
+<section class="hub-section scroll-mt-24" id="directory">
+<div class="section-heading"><h2>藝人與主辦方</h2><a class="back" href="#public-lists">跳至公開清單 ↓</a></div>
 <form class="filters" id="directory-search"><input name="q" type="search" aria-label="名稱或別名" placeholder="名稱或別名"><button class="action">搜尋</button></form>
 {% include "tixtar/partials/panel.html" with key="directory" label="藝人與主辦方" endpoint=people defer_in_view=True %}
 </section>
-<section class="hub-section" id="public-lists">
-  <h2>公開活動清單</h2>
+<section class="hub-section scroll-mt-24" id="public-lists">
+  <div class="section-heading"><h2>公開活動清單</h2>
+    {% if user.is_authenticated %}<a class="back" href="{% url 'tixtar:list-create' %}">＋ 建立新活動清單</a>{% endif %}
+  </div>
   <form class="filters" id="public-lists-search"><input type="search" name="q" aria-label="搜尋公開清單" placeholder="搜尋清單名稱"><button class="action">搜尋</button></form>
   {% url 'tixtar:public-lists' as public_lists %}
   {% include "tixtar/partials/panel.html" with key="public-lists" endpoint=public_lists label="公開清單" defer_in_view=True %}

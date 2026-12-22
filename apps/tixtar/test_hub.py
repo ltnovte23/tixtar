@@ -626,6 +626,23 @@ class HubTest(TestCase):
         self.client.post(edit,dict(fields, remove_cover="on"))
         self.assertEqual(self.client.get(cover).status_code,404)
 
+    def test_public_list_uses_public_poster_when_cover_is_missing(self):
+        self.event.poster_key = "public.jpg"
+        self.event.save(update_fields=["poster_key"])
+        private = Event.objects.create(owner=self.user, title="Private poster", is_public=False, poster_key="private.jpg")
+        group = EventList.objects.create(owner=self.user, name="Cover fallback", code="fallback", is_public=True)
+        group.events.add(self.event, private)
+        self.client.logout()
+        path = "/tixtar/api/public-lists/?q=fallback"
+        poster = f'/tixtar/events/{self.event.pk}/poster/?art=cover'
+        self.assertIn(poster, self.client.get(path).json()["html"])
+        self.assertContains(self.client.get(f"/tixtar/lists/{group.pk}/"), poster)
+        self.event.removed = True
+        self.event.save(update_fields=["removed"])
+        html = self.client.get(path).json()["html"]
+        self.assertNotIn(poster, html)
+        self.assertNotIn("?art=cover", html)
+
     def test_publisher_edit_and_publish(self):
         self.event.is_public = False
         self.event.removed = True
