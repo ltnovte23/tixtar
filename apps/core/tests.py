@@ -19,24 +19,28 @@ class TixtarPagesTests(TestCase):
                 response = self.client.get(path)
                 self.assertTemplateUsed(response, "core/includes/navbar.html")
                 self.assertContains(response, '<nav class="site-nav"', count=1)
-                self.assertContains(response, 'data-login-modal', count=int(path == "/"))
                 self.assertContains(response, 'core/css/navbar.css', count=1)
+
+    def test_home_has_direct_guest_entry_links(self):
+        home = self.client.get("/")
+        self.assertContains(home, f'<a href="{reverse("tixtar:explore")}" class="btn-blue', count=2)
+        self.assertContains(home, f'<a href="{reverse("account_login")}" class="bg-white', count=2)
+        self.assertNotContains(home, "loginModal")
 
     def test_password_login_and_pages(self):
         user = get_user_model().objects.create_user(username="tester", password="test-password")
         client = Client(enforce_csrf_checks=True)
-        home = client.get("/")
-        self.assertNotContains(home, "使用 Google 登入")
-        self.assertContains(home, 'name="login"')
-        self.assertContains(home, 'name="password"')
+        login = reverse("account_login")
+        login_page = client.get(login)
+        self.assertNotContains(login_page, "使用 Google 登入")
+        self.assertContains(login_page, 'name="login"')
+        self.assertContains(login_page, 'name="password"')
         self.assertContains(client.get(reverse("account_signup")), "註冊")
         data = {"login": user.username, "csrfmiddlewaretoken": client.cookies["csrftoken"].value}
-        login = reverse("account_login")
         self.assertFalse(client.post(login, dict(data, password="wrong")).wsgi_request.user.is_authenticated)
         self.assertRedirects(client.post(login, dict(data, password="test-password")), "/tixtar/")
         member_home = client.get("/")
         self.assertContains(member_home, "登出")
-        self.assertNotContains(member_home, "data-login-modal")
         item = EventList.objects.create(owner=user, name="test", code="test")
         for path in ("", "events/create/", "groups/create/", "records/create/",
                      "lists/create/", f"lists/{item.pk}/", f"lists/{item.pk}/edit/"):
@@ -51,11 +55,10 @@ class TixtarPagesTests(TestCase):
         app = SocialApp.objects.create(provider="google", name="test", client_id="example", secret="test")
         app.sites.add(Site.objects.get_current())
         action = reverse("google_login") + "?process=login"
-        for path in ["/", reverse("account_login")]:
-            page = self.client.get(path)
-            self.assertContains(page, "使用 Google 登入", count=1)
-            self.assertContains(page, "core/images/google-g.svg", count=1)
-            self.assertContains(page, f'action="{action}"')
+        page = self.client.get(reverse("account_login"))
+        self.assertContains(page, "使用 Google 登入", count=1)
+        self.assertContains(page, "core/images/google-g.svg", count=1)
+        self.assertContains(page, f'action="{action}"')
         response = self.client.post(action)
         url = urlsplit(response.url)
         self.assertEqual(url.hostname, "accounts.google.com")

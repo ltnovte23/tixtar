@@ -19,7 +19,7 @@
     {% endif %}
   {% elif page == 'core:home' %}
     <a class="site-intro" href="#steps-section">功能介紹</a>
-    <a class="site-login" href="{% url 'account_login' %}" data-login-modal>會員登入</a>
+    <a class="site-login" href="{% url 'account_login' %}">會員登入</a>
   {% else %}
     <a href="{% url 'account_login' %}"{% if page == 'account_login' %} aria-current="page"{% endif %}>登入</a>
     <a href="{% url 'account_signup' %}"{% if page == 'account_signup' %} aria-current="page"{% endif %}>註冊</a>
