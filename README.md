@@ -1,13 +1,65 @@
 # Tixtar
 
+Tixtar 是演出探索與個人行程管理平台。可以搜尋演出、追蹤藝人和主辦方、管理票夾與行事曆、交流票券，並把參加紀錄整理成年度回顧。
+
+- [正式網站](https://tixtar-demo.ltnovte23.app/)
+- [從 GitHub 下載 main 分支 ZIP](https://github.com/ltnovte23/tixtar/archive/refs/heads/main.zip)
+- [GitHub Actions 建置與測試](https://github.com/ltnovte23/tixtar/actions)
+
+## 期末展示與驗收
+
+先在正式網站開啟「探索活動」及「公開行事曆」查看現有內容。票券交流、新增、移除、照片及 CSV 等功能需要登入，可使用自己的正式站帳號，或在本機啟動以下展示模式。
+
+| 專題項目 | 已實作的內容與驗收方式 |
+| --- | --- |
+| Django 與資料庫 | 帳號、活動、清單、票券、參加紀錄與私人相簿。資料表由 Django migrations 建立。 |
+| AJAX 與 Redis | 「探索活動」、「我的行程」與票券等列表可搜尋、分頁，局部更新畫面。Docker 模式使用 Redis 快取，更新清單或演出後會讓相關快取失效。 |
+| 登入與郵件 | 電子郵件驗證、更正填錯的信箱、密碼重設及 Google 登入。本機的驗證碼和重設連結在啟動網站的終端機顯示，正式站使用 Resend 寄信。 |
+| 行事曆及個人管理 | 可設定參加狀態、同步票夾與行事曆、匯出 ICS、收藏清單並追蹤藝人或主辦方。 |
+| 票券交流 | 原價讓票、換票、求票。可搜尋刊登，從公開活動挑選節目與場地，並刪除自己的刊登。 |
+| 私人圖片與 CSV | 在「回憶相簿」上傳 JPG、PNG 或 WebP，可下載重新編碼的 JPG；Docker 模式由 Celery Worker 背景匯出 CSV，有設定時私人圖片可存至 Cloudflare R2。 |
+| 排程與部署 | Docker Compose 包含 PostgreSQL、Redis、Gunicorn、Celery Worker 與 Beat。正式站的郵件提醒由 Cloudflare Cron 觸發。GitHub Actions 檢查 Django、遷移與靜態檔，並執行測試。 |
+
+### 老師下載後的本機展示
+
+安裝 [uv](https://docs.astral.sh/uv/getting-started/installation/)，將 ZIP 解壓縮後進入有 `manage.py` 的資料夾，也可用 `git clone https://github.com/ltnovte23/tixtar.git`。首次安裝需網路下載 Python 與套件。
+
+Windows PowerShell
+
+```powershell
+uv sync --locked
+$env:PYTHON_DOTENV_DISABLED = "1"
+$env:DJANGO_SECRET_KEY = uv run --no-sync python -c "import secrets; print(secrets.token_urlsafe(48))"
+uv run --no-sync python manage.py migrate --settings=config.settings.demo
+uv run --no-sync python manage.py seed_demo --settings=config.settings.demo
+uv run --no-sync python manage.py runserver 127.0.0.1:8000 --settings=config.settings.demo
+```
+
+macOS 或 Linux
+
+```sh
+uv sync --locked
+export PYTHON_DOTENV_DISABLED=1
+export DJANGO_SECRET_KEY="$(uv run --no-sync python -c 'import secrets; print(secrets.token_urlsafe(48))')"
+uv run --no-sync python manage.py migrate --settings=config.settings.demo
+uv run --no-sync python manage.py seed_demo --settings=config.settings.demo
+uv run --no-sync python manage.py runserver 127.0.0.1:8000 --settings=config.settings.demo
+```
+
+開啟 [本機 Tixtar](http://127.0.0.1:8000/)，以 `tixtar-demo` 和第一次執行 `seed_demo` 時顯示的隨機密碼登入。如果忘了密碼，可執行 `uv run --no-sync python manage.py changepassword tixtar-demo --settings=config.settings.demo`。在 `demo.sqlite3` 中會有三筆假活動、一個公開清單、一筆參加紀錄和一筆示範刊登，可在探索及票券交流搜尋「展示」。
+
+本機展示只需 SQLite，照片與匯出檔存在本機，驗證及重設郵件顯示在終端機。要驗收 Redis、Worker 與 Beat，使用下方 Docker 展示環境。Google OAuth、實際寄信和 Cloudflare R2 需要個別設定服務憑證。Docker 映像可依 GitHub 內的 Dockerfile 自行建置，從 GHCR 直接下載則需要套件讀取權限。
+
+GitHub 包含 Django 原始碼、網頁模板、CSS 和 JavaScript、資料庫遷移、展示資料指令、套件鎖定檔、Docker 設定、測試與操作說明。正式站的活動資料庫、會員帳號、私人照片、實際刊登、備份及密鑰保留於各自的服務。
+
 ## 登入後的使用流程
 
 1. 在 `/tixtar/` 進入「探索活動」，用城市、國家、類型、日期、票價或售票狀態篩選。活動由系統按時間分區，尚未填日期的演出另列。熱門演出依收藏人數排序。
 2. 建立活動只須填名稱。公開活動的藝人和主辦方會進入名錄，多個名稱用「、」分隔。手動按「＋ 新增」會立即公開該名稱。私人場次若不想共用名稱，請直接填字。重複場次可開啟原活動比對，確認是不同場次才繼續。
 3. 點海報查看詳情、票價、座位圖、交通和應援。按愛心收藏，或選擇購票與參加狀態。收藏和狀態屬於個人，只有建立者能透過前台編輯、刪除自己的活動。沒有建立者的舊活動由管理員維護。
 4. 在「藝人與主辦方」按名稱及別名查詢，從介紹頁追蹤和訂閱新演出。照片、別名、粉絲名稱、社群及介紹資料需由管理員補充。管理後台可處理回報、下架或恢復活動。合併名稱前請備份，合併會保留最早建立的主資料，將其他名稱加到別名，並轉移追蹤與演出關聯。
-5. `/tixtar/calendar/` 提供月、週、清單模式及私人 .ics 下載。活動詳情可前往 Google Calendar 新增單場，沒有結束時間時暫估兩小時。Google 連結會帶入活動名稱、場地和日期，使用私人場次時請留意。時間均以台北時區呈現。
-6. 在活動詳情勾選提醒並儲存，全部清空再儲存即取消。Celery Beat 每分鐘檢查開賣、演出、自訂時間、取票、資訊更新和追蹤通知。每週摘要另在行事曆訂閱，週一上午九點寄送。寄信需有效的 Resend 設定、已驗證主要信箱、執行中的 Worker 及單一 Beat。停機超過 15 分鐘可能略過逾時提醒。開發單容器不會自行執行排程。
+5. `/tixtar/calendar/` 會前往探索頁的公開行事曆。`/tixtar/calendar/mine/` 提供私人月、週、清單模式及 .ics 下載。活動詳情可前往 Google Calendar 新增單場，沒有結束時間時暫估兩小時。Google 連結會帶入活動名稱、場地和日期，使用私人場次時請留意。時間均以台北時區呈現。
+6. 在活動詳情勾選提醒並儲存，全部清空再儲存即取消。提醒涵蓋開賣、演出、自訂時間、取票、資訊更新和追蹤通知。每週摘要另在行事曆訂閱，週一上午九點寄送。正式站由 Cloudflare Cron 觸發；Docker 展示使用單一 Celery Beat 和 Worker。實際寄信需有效的 Resend 設定及已驗證的主要信箱。停機超過 15 分鐘可能略過逾時提醒。
 7. 新增參加紀錄可填心得、評分、歌單、同行朋友與費用。從清單或年度回顧點紀錄可以修改。私人相簿 `/files/` 可上傳票根、座位視角等照片，按年份、藝人和演出整理。匯出 CSV 包含私人消費欄位。
 8. `/tixtar/recap/` 可切換年度、設定台幣預算、下載或分享回顧圖片。統計依參加紀錄的日期計算，花費含預訂，參加數只算截至今天的紀錄並排除未能參加。僅切換卡片狀態不會自動建立含消費明細的紀錄。分享前請確認最常見藝人的名稱可否公開。瀏覽器不支援系統分享時改用下載。
 
@@ -167,5 +219,3 @@ DJANGO_TRUST_PROXY=1
 ```
 
 代理模式會關閉開發除錯畫面。以 `uv run manage.py runserver 127.0.0.1:8000` 重新啟動。使用 Google 登入時，在 Google OAuth 用戶端另加 `https://demo.example.com/accounts/google/login/callback/`，保留本機回呼網址。確認登入、建立清單、搜尋與翻頁正常。展示完畢請停用 Tunnel、移除上述三個變數並重啟伺服器。
-#   t i x t a r  
- 
