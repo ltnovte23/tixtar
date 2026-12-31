@@ -94,7 +94,7 @@ docker run --rm -p 127.0.0.1:18001:8000 tixtar:dev sh -c 'export DJANGO_SECRET_K
 
 預設建置目標 production 使用 Gunicorn。Web、Worker 和 Beat 共用同一映像，只有 Web 執行網站初始化。課堂展示的資料庫、快取、權杖、連接埠與操作指令見下方 Docker 展示環境。
 
-## 第十二週：私人圖片、CSV 和容器展示
+## 私人圖片、CSV 和容器展示
 
 登入後在「我的行程」選擇「私人圖片與 CSV 匯出」，或開啟 `/files/`。每位會員可保存多張私人照片。新增參加紀錄時可一併上傳，也可以從私人圖片上傳後指定演出或自己的參加紀錄。既有圖片沿用原本的儲存鍵，無須搬移。圖片經過格式檢查、縮圖和 JPEG 重新編碼。CSV 只匯出該會員名下清單的參加紀錄，由 Celery Worker 建立，下載時再次檢查會員身分。
 
@@ -161,7 +161,7 @@ docker compose --env-file .env --env-file .env.docker --profile tunnel down
 
 Google 登入需在新後台將 Google SocialApp 綁定 Tixtar Site，並在 Google Cloud 設定 https://tixtar-demo.ltnovte23.app/accounts/google/login/callback/ 。未設定時仍可使用帳密登入。啟用公開路由前請先核對寄件人和註冊驗證。
 
-## 第十一週：Celery、Beat 與註冊驗證
+## Celery、Beat 與註冊驗證
 
 在專案根目錄執行 `uv sync --locked`、`uv run manage.py migrate`。本機已使用 Memurai 時，先以 `memurai-cli ping` 確認回應 PONG，無須再啟動 Docker。快取、工作佇列與執行結果預設分別使用 Redis DB 1、2、3。
 
