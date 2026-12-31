@@ -5,6 +5,7 @@ Tixtar 是演出探索與個人行程管理平台。可以搜尋演出、追蹤�
 - [正式網站](https://tixtar-demo.ltnovte23.app/)
 - [從 GitHub 下載 main 分支 ZIP](https://github.com/ltnovte23/tixtar/archive/refs/heads/main.zip)
 - [GitHub Actions 建置與測試](https://github.com/ltnovte23/tixtar/actions)
+- [Docker 實測步驟與結果](#docker-實測步驟與結果)
 
 ## 期末展示與驗收
 
@@ -127,6 +128,75 @@ docker compose --env-file .env --env-file .env.docker down
 ```
 
 本機瀏覽器使用 http://localhost:18000/ 。只在本機開放這個連接埠，公開主機仍強制 HTTPS。PostgreSQL、Redis、圖片和私有 CSV 各用獨立 volume。一般 down 會保留資料，**down -v 會刪除 volume 資料**。更新設定後重跑 up。Web 等候 PostgreSQL 和 Redis，再依序遷移、設定預設 Site、蒐集靜態檔、啟動 Gunicorn。Worker、單一 Beat 與選用的 Tunnel 等待 Web 健康檢查成功。
+
+### Docker 實測步驟與結果
+
+從 GitHub 下載或 clone 後，啟動 Docker Desktop 或 Docker Engine，依照上方「Docker 展示環境」使用 `compose.yml` 建立 `.env.docker` 並啟動。使用 macOS 或 Linux 時，可以執行 `test -f .env || cp .env.example .env` 和 `python3 docker/init_env.py` 取代 PowerShell 的首次設定指令。Docker 指令相同。開始驗證前先確認以下設定。
+
+- **R2 照片**需要在 `.env` 填入 `R2_ACCOUNT_ID`、`R2_BUCKET_NAME`、`R2_ACCESS_KEY_ID`、`R2_SECRET_ACCESS_KEY`。使用有讀寫權限的私有測試 bucket。四項留空時，照片會走本機儲存流程。
+- **提醒寄信**需要在 `.env` 填入 `RESEND_API_KEY` 和 `RESEND_FROM_EMAIL`，寄件地址須符合 Resend 的網域驗證及寄送限制。請使用自己能收信的地址，完成註冊驗證並以該地址為主要信箱。R2 與 Resend 憑證由驗證者自行提供。
+- **Redis、CSV 與 Beat 啟動檢查**可使用 Compose 內建的 PostgreSQL 和 Redis。保持預設單一 Beat。驗收可全程使用本機，Compose 啟動時使用預設服務即可。
+
+```sh
+docker compose --env-file .env --env-file .env.docker ps
+docker compose --env-file .env --env-file .env.docker exec web python -m docker.check_demo
+docker compose --env-file .env --env-file .env.docker exec redis redis-cli ping
+```
+
+預期 Web、PostgreSQL、Redis、Worker 和 Beat 都顯示 `healthy`。檢查程式應顯示 `PostgreSQL and Redis OK` 和 `Beat schedules registered`，Redis 應回應 `PONG`。
+
+開啟 [本機 Tixtar](http://localhost:18000/) 並登入。若尚未設定 Resend，仍可在全新、僅本機使用的 Docker 資料庫建立測試會員，驗證 Redis 與 CSV。先進入 Django shell。
+
+```sh
+docker compose --env-file .env --env-file .env.docker exec web python manage.py shell
+```
+
+在 shell 內依序貼上以下程式。這會建立普通會員 `docker-review` 並顯示一次隨機密碼。如果帳號已存在，請改用原密碼，或用 `python manage.py changepassword docker-review` 在 Web 容器中重設。
+
+```python
+from secrets import token_urlsafe
+from allauth.account.models import EmailAddress
+from django.contrib.auth import get_user_model
+password = token_urlsafe(18)
+user = get_user_model().objects.create_user("docker-review", "docker-review@example.invalid", password)
+EmailAddress.objects.create(user=user, email=user.email, primary=True, verified=True)
+print(password)
+exit()
+```
+
+登入後，先建立一個測試清單和一場私人測試演出，再從清單的「新增參加紀錄」選擇該演出並填入一筆金額，供 CSV 檢查。實際寄信時，請登入用真實信箱完成註冊驗證的帳號。
+
+1. **R2 照片上傳與下載**
+
+   到 [回憶相簿](http://localhost:18000/files/) 選一張測試 PNG，按「上傳並選擇場次」，儲存後按「下載 JPG」。在 R2 後台確認 `members/` 下新增了 JPEG，也可在瀏覽器開發工具的網路面板確認下載請求轉向 R2 的短效簽名網址。開啟下載的 `tixtar-show.jpg` 核對圖片。如果有第二個測試帳號，登入該帳號後開啟站內的照片下載路徑，應回傳 404。最後在相簿刪除測試照片，確認 R2 物件也一併移除。
+2. **Redis 列表快取**
+
+   開啟「我的行程」或在登入的瀏覽器開啟 [我的清單資料](http://localhost:18000/tixtar/api/lists/)。執行以下指令應看到清單頁的快取鍵。回到網站修改並儲存測試清單的名稱，立刻重新開啟清單，應顯示新名稱。
+
+   ```sh
+   docker compose --env-file .env --env-file .env.docker exec redis redis-cli -n 1 --scan --pattern '*overview:*:lists:*'
+   ```
+3. **Celery Worker 匯出 CSV**
+
+   在 [回憶相簿](http://localhost:18000/files/) 的「匯出參加紀錄」區塊按「產生 CSV」，完成後按「下載 CSV」。開啟 `tixtar.csv` 檢查活動名稱、日期、金額及合計。以下 Worker 日誌應顯示 `apps.core.tasks.export_records` 已接收並成功執行。有第二個測試帳號時，可先用該帳號建立一筆不同名稱的參加紀錄，再核對第一個帳號的 CSV。
+4. **Celery Beat 提醒寄信**
+
+   開啟私人測試演出的詳情，在「電子郵件提醒」填入依台北時間往後 2 至 3 分鐘的「自訂提醒」，按「儲存提醒」。到期後等候下一次每分鐘排程，核對 Beat 出現 `Sending due task tixtar-reminders`、Worker 成功執行 `apps.tixtar.tasks.dispatch_reminders`，並確認信箱收到一封「Tixtar ｜ 自訂提醒」，信內的演出名稱應和測試活動一致。驗證完成後可清空提醒欄位並再次儲存。
+
+```sh
+docker compose --env-file .env --env-file .env.docker logs --since 10m worker beat
+```
+
+#### 2026 年 12 月 31 日實測紀錄
+
+本次使用獨立的 Docker Compose 專案，透過應用程式的網站端點和實際的 Cloudflare R2、Resend 服務驗證。
+
+| 項目 | 實測結果 |
+| --- | --- |
+| Cloudflare R2 | PNG 成功上傳至私有 bucket，可透過短效簽名網址下載 JPEG。第二個帳號存取站內下載路徑時收到 404，測試物件已刪除。 |
+| Redis | 清單 API 成功寫入快取，修改清單使舊快取失效，下一次查詢立即顯示新名稱。 |
+| Celery Worker | Worker 完成排入 Redis 佇列的 CSV 匯出，檔案可下載，內容只有登入會員名下的參加紀錄。 |
+| Celery Beat 與 Resend | Beat 派送到期提醒，Worker 成功處理。約台北時間 23:27，Gmail 收件匣收到一封含測試演出名稱的自訂提醒。 |
 
 ### 驗證啟動順序
 
